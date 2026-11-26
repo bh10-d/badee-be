@@ -335,8 +335,10 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
       this.state.workState = 'idle';
       this.state.statusText = 'Idle';
       this.emitState();
-      // Request initial telemetry & wake up local camera stream on both slicer & web topics
+      // Request initial telemetry (info, tempature, status) & wake up local camera stream
       this.publishControl('info', 'query', {});
+      this.publishControl('tempature', 'query', {});
+      this.publishControl('status', 'query', {});
       this.publishControl('video', 'startCapture', {});
       if (this.modelId && this.deviceId) {
         const webVideoTopic = `anycubic/anycubicCloud/v1/web/printer/${this.modelId}/${this.deviceId}/video`;
@@ -432,43 +434,51 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
       data.target_hotbed_temp = Math.round(target.bed);
     }
     if (Object.keys(data).length > 0) {
-      this.publishControl('print', 'update', { settings: data });
+      // Anycubic standalone preheat uses the firmware's literal `tempature` topic
+      this.publishControl('tempature', 'set', data);
+      if (this.state.workState === 'printing' || this.state.workState === 'paused') {
+        this.publishControl('print', 'update', { settings: data });
+      }
     }
   }
 
-  async home(axes = 'XYZ'): Promise<void> {
-    this.publishControl('axis', 'move', { home: axes });
+  async home(axes: 'all' | 'xy' | 'z' = 'all'): Promise<void> {
+    // Anycubic axis enum: 1=X, 2=Y, 3=Z, 4=XY; move_type: 0=minus, 1=plus, 2=home
+    if (axes === 'xy') {
+      this.publishControl('axis', 'move', { axis: 4, move_type: 2, distance: 0 });
+    } else if (axes === 'z') {
+      this.publishControl('axis', 'move', { axis: 3, move_type: 2, distance: 0 });
+    } else {
+      this.publishControl('axis', 'move', { axis: 4, move_type: 2, distance: 0 });
+      this.publishControl('axis', 'move', { axis: 3, move_type: 2, distance: 0 });
+    }
   }
 
   async setLight(on: boolean): Promise<void> {
-    const data = { type: 2, status: on ? 1 : 0, brightness: on ? 100 : 0 };
+    const val = on ? 1 : 0;
+    const data = { on: val, status: val, type: 2, brightness: on ? 100 : 0 };
+    this.publishControl('light', 'set', data);
     this.publishControl('light', 'update', data);
-    if (this.client && this.modelId && this.deviceId) {
-      const webTopic = `anycubic/anycubicCloud/v1/web/printer/${this.modelId}/${this.deviceId}/light`;
-      this.client.publish(
-        webTopic,
-        JSON.stringify({
-          type: 'light',
-          action: 'update',
-          timestamp: Date.now(),
-          msgid: randomBytes(8).toString('hex'),
-          data,
-        }),
-        { qos: 1 },
-      );
-    }
     this.state.lightOn = on;
     this.emitState();
   }
 
   async move(axis: 'x' | 'y' | 'z', deltaMm: number): Promise<void> {
-    const clamped = Math.max(-50, Math.min(50, deltaMm));
-    this.publishControl('axis', 'move', { axis: axis.toUpperCase(), distance: clamped });
+    const axisCode = axis === 'x' ? 1 : axis === 'y' ? 2 : 3;
+    const moveType = deltaMm >= 0 ? 1 : 0;
+    const distance = Math.max(1, Math.min(50, Math.round(Math.abs(deltaMm))));
+    this.publishControl('axis', 'move', {
+      axis: axisCode,
+      move_type: moveType,
+      distance,
+    });
   }
 
   async setFan(fan: 'model' | 'aux' | 'case', speedPercent: number): Promise<void> {
     const pct = Math.max(0, Math.min(100, Math.round(speedPercent)));
-    this.publishControl('print', 'update', { settings: { [`${fan}_fan_speed`]: pct } });
+    const key =
+      fan === 'model' ? 'fan_speed_pct' : fan === 'aux' ? 'aux_fan_speed_pct' : 'box_fan_level';
+    this.publishControl('fan', 'set', { [key]: pct });
   }
 
   async setSpeedMode(mode: 50 | 100 | 130 | 160): Promise<void> {
@@ -582,18 +592,55 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
     const num = (v: unknown, fallback: number): number =>
       typeof v === 'number' && Number.isFinite(v) ? v : fallback;
 
+    const nozzleActual = num(
+      data.curr_nozzle_temp ?? data.nozzle_temp,
+      this.state.temperatures.nozzle.actual,
+    );
+    const nozzleTarget = num(
+      data.target_nozzle_temp,
+      this.state.temperatures.nozzle.target,
+    );
+    const bedActual = num(
+      data.curr_hotbed_temp ?? data.hotbed_temp,
+      this.state.temperatures.bed.actual,
+    );
+    const bedTarget = num(
+      data.target_hotbed_temp,
+      this.state.temperatures.bed.target,
+    );
+
+    const fans = {
+      model: typeof data.fan_speed_pct === 'number' ? data.fan_speed_pct : this.state.fans.model,
+      aux:
+        typeof data.aux_fan_speed_pct === 'number' ? data.aux_fan_speed_pct : this.state.fans.aux,
+      case:
+        typeof data.box_fan_level === 'number' ? Math.round(data.box_fan_level) : this.state.fans.case,
+    };
+
+    if (
+      topic.endsWith('/report') &&
+      (msg.state === 'failed' || (typeof msg.code === 'number' && msg.code !== 200))
+    ) {
+      this.emit('event', {
+        level: 'warn',
+        type: 'printer_reply',
+        message: `Kobra X reply [${topic.split('/').slice(-2).join('/')}]: code=${String(msg.code)} state=${String(msg.state)} msg=${String(msg.msg ?? '')}`,
+      });
+    }
+
     this.state = {
       ...this.state,
       workState,
       statusText,
+      fans,
       temperatures: {
         nozzle: {
-          actual: num(data.curr_nozzle_temp, this.state.temperatures.nozzle.actual),
-          target: num(data.target_nozzle_temp, this.state.temperatures.nozzle.target),
+          actual: nozzleActual,
+          target: nozzleTarget,
         },
         bed: {
-          actual: num(data.curr_hotbed_temp, this.state.temperatures.bed.actual),
-          target: num(data.target_hotbed_temp, this.state.temperatures.bed.target),
+          actual: bedActual,
+          target: bedTarget,
         },
         chamber: this.state.temperatures.chamber,
       },
