@@ -7,11 +7,13 @@ import {
 } from '@nestjs/websockets';
 import type { IncomingMessage } from 'http';
 import type { Server, WebSocket } from 'ws';
-import { PrinterRegistryService } from '../adapters/core/printer-registry.service';
 import type { UnifiedPrinterState } from '../adapters/core/printer-driver.interface';
+import { PrinterRegistryService } from '../adapters/core/printer-registry.service';
+import { AuthService } from '../auth/auth.service';
 import { type AuthTokenPayload, verifyToken } from '../auth/token.util';
-import { RentalPolicyService } from '../rentals/rental-policy.service';
 import { getEnv } from '../config/env';
+import { PrismaService } from '../database/prisma.service';
+import { RentalPolicyService } from '../rentals/rental-policy.service';
 
 interface AuthenticatedClient {
   socket: WebSocket;
@@ -35,15 +37,27 @@ export class FarmWsGateway
   private readonly clients = new Map<WebSocket, AuthenticatedClient>();
   private readonly dirtyStates = new Map<string, UnifiedPrinterState>();
   private flushTimer: ReturnType<typeof setInterval> | null = null;
+  private unsubscribeAccess: (() => void) | null = null;
 
   constructor(
     private readonly registry: PrinterRegistryService,
     private readonly rentalPolicy: RentalPolicyService,
+    private readonly prisma: PrismaService,
+    private readonly auth: AuthService,
   ) {}
 
   onModuleInit(): void {
     this.registry.on('state', (state: UnifiedPrinterState) => {
       this.dirtyStates.set(state.printerId, state);
+    });
+
+    this.unsubscribeAccess = this.auth.onAccessChanged(({ userId, reason }) => {
+      for (const entry of this.clients.values()) {
+        if (entry.user.sub === userId) {
+          entry.socket.close(4003, reason === 'disabled' ? 'Account disabled' : 'Account role updated');
+          this.clients.delete(entry.socket);
+        }
+      }
     });
 
     this.rentalPolicy.on('revoked', ({ renterId, printerId }: { renterId: string; printerId: string }) => {
@@ -67,17 +81,35 @@ export class FarmWsGateway
       clearInterval(this.flushTimer);
       this.flushTimer = null;
     }
+    this.unsubscribeAccess?.();
+    this.unsubscribeAccess = null;
     this.clients.clear();
   }
 
   async handleConnection(client: WebSocket, req?: IncomingMessage): Promise<void> {
     const rawUrl = req?.url ?? '';
     const token = new URL(rawUrl, 'http://localhost').searchParams.get('token') ?? '';
-    const user = verifyToken(token, getEnv().JWT_SECRET);
-    if (!user) {
+    const payload = verifyToken(token, getEnv().JWT_SECRET);
+    if (!payload) {
       client.close(4001, 'Unauthorized');
       return;
     }
+
+    const liveUser = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, email: true, name: true, role: true, isActive: true },
+    });
+    if (!liveUser?.isActive) {
+      client.close(4003, 'Account disabled');
+      return;
+    }
+
+    const user: AuthTokenPayload = {
+      ...payload,
+      email: liveUser.email,
+      name: liveUser.name,
+      role: liveUser.role,
+    };
 
     let allowedPrinters: Map<string, number> | null = null;
     if (user.role === 'renter') {
@@ -89,9 +121,7 @@ export class FarmWsGateway
     this.clients.set(client, entry);
 
     const allStates = Array.from(this.registry.getAllStates().values());
-    const visible = allowedPrinters
-      ? allStates.filter((s) => allowedPrinters!.has(s.printerId))
-      : allStates;
+    const visible = allowedPrinters ? allStates.filter((s) => allowedPrinters!.has(s.printerId)) : allStates;
     this.safeSend(client, JSON.stringify({ type: 'snapshot', printers: visible }));
   }
 
@@ -136,10 +166,7 @@ export class FarmWsGateway
       } else {
         const filtered = batch.filter((s) => entry.allowedPrinters!.has(s.printerId));
         if (filtered.length > 0) {
-          this.safeSend(
-            entry.socket,
-            JSON.stringify({ type: 'telemetry_batch', printers: filtered }),
-          );
+          this.safeSend(entry.socket, JSON.stringify({ type: 'telemetry_batch', printers: filtered }));
         }
       }
     }

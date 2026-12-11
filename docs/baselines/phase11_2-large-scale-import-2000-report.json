@@ -1,0 +1,40 @@
+{
+  "generatedAt": "2026-12-11T13:07:17.797Z",
+  "phase": "final_delivery_large_scale_import_test",
+  "fixtureNote": "Synthetic 2,000-record database import stress fixture (100 models x 20 candidates) built from verified canonical schema rows without running 2,000 live slices. Cleaned from staging DB immediately after verification.",
+  "targetDatabase": "printfarm_v2_staging (production untouched)",
+  "fixtureStats": {
+    "modelsCount": 100,
+    "candidatesPerModel": 20,
+    "totalValidDistinctRecords": 2000,
+    "minimalZipBytes": 8262618,
+    "minimalZipMb": 7.88,
+    "splits": {
+      "development": 1400,
+      "validation": 300,
+      "held_out": 300
+    }
+  },
+  "firstImport": {
+    "ok": true,
+    "packageChecksumValid": true,
+    "imported": 2000,
+    "skipped": 0,
+    "rejected": 0,
+    "conflicted": 0,
+    "crossBatchSplitConflicts": 0,
+    "durationMs": 46041,
+    "rowsPerSecond": 43.4,
+    "rssBeforeMb": 322.7,
+    "rssAfterMb": 364.3
+  },
+  "secondImportIdempotency": {
+    "ok": true,
+    "imported": 0,
+    "skipped": 2000,
+    "rejected": 0,
+    "durationMs": 972
+  },
+  "postgresqlCountVerified": 2000,
+  "syntheticRowsCleanedUpCount": 2000
+}

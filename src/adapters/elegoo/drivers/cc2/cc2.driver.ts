@@ -1,5 +1,6 @@
+import { createHash, randomBytes } from 'crypto';
 import { EventEmitter } from 'events';
-import { randomBytes } from 'crypto';
+import * as http from 'http';
 import mqtt, { type MqttClient } from 'mqtt';
 import { WebSocket } from 'ws';
 import type {
@@ -40,7 +41,6 @@ export class ElegooCc2Driver extends EventEmitter implements IPrinterDriver {
 
   private connected = false;
   private brokerConnected = false;
-  private rejected = false;
   private heartbeatMissed = 0;
 
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
@@ -87,6 +87,14 @@ export class ElegooCc2Driver extends EventEmitter implements IPrinterDriver {
         streamUrl: this.cameraOverride || `http://${this.ip}:8080`,
         protocol: 'mjpeg',
       },
+      filamentSlots: [{ slot: 1, label: 'Ext', material: 'External', colorHex: '#1677ff', status: 'active' }],
+      filamentRack: {
+        detectedBoxes: 0,
+        totalSlots: 1,
+        supportsSlotEdit: false,
+        source: 'unknown',
+        note: 'Chưa nhận telemetry Canvas từ CC2 — dùng 1 cuộn ngoài mặc định',
+      },
       updatedAt: Date.now(),
     };
   }
@@ -106,6 +114,12 @@ export class ElegooCc2Driver extends EventEmitter implements IPrinterDriver {
       light: true,
       camera: true,
       multiMaterial: true,
+      filamentLoadUnload: true,
+      calibration: true,
+      speedMode: true,
+      chamberSensor: true,
+      auxFan: true,
+      caseFan: true,
     };
   }
 
@@ -152,7 +166,6 @@ export class ElegooCc2Driver extends EventEmitter implements IPrinterDriver {
       const wasUp = this.connected || this.brokerConnected;
       this.connected = false;
       this.brokerConnected = false;
-      this.rejected = false;
       this.clearTimers();
       this.state = {
         ...this.state,
@@ -177,7 +190,6 @@ export class ElegooCc2Driver extends EventEmitter implements IPrinterDriver {
     this.discardClient();
     this.connected = false;
     this.brokerConnected = false;
-    this.rejected = false;
     this.state = {
       ...this.state,
       connectionState: 'disconnected',
@@ -191,6 +203,81 @@ export class ElegooCc2Driver extends EventEmitter implements IPrinterDriver {
   async startPrint(filename: string): Promise<void> {
     this.ensureConnected();
     this.sendCommand(1020, { filename, storage_media: 'local' });
+  }
+
+  async uploadAndPrint(opts: {
+    filename: string;
+    content: Buffer;
+    startNow?: boolean;
+  }): Promise<{ uploaded: boolean; started: boolean; filename: string }> {
+    this.ensureConnected();
+    const safeName = opts.filename.replace(/[^a-zA-Z0-9._\-() ]/g, '_');
+    const md5 = createHash('md5').update(opts.content).digest('hex');
+    const uuid = randomBytes(16).toString('hex');
+    const boundary = `----ElegooCc2${randomBytes(8).toString('hex')}`;
+    const fields =
+      `--${boundary}\r\nContent-Disposition: form-data; name="S-File-MD5"\r\n\r\n${md5}\r\n` +
+      `--${boundary}\r\nContent-Disposition: form-data; name="Check"\r\n\r\n1\r\n` +
+      `--${boundary}\r\nContent-Disposition: form-data; name="Offset"\r\n\r\n0\r\n` +
+      `--${boundary}\r\nContent-Disposition: form-data; name="Uuid"\r\n\r\n${uuid}\r\n` +
+      `--${boundary}\r\nContent-Disposition: form-data; name="TotalSize"\r\n\r\n${opts.content.byteLength}\r\n` +
+      `--${boundary}\r\nContent-Disposition: form-data; name="File"; filename="${safeName}"\r\nContent-Type: application/octet-stream\r\n\r\n`;
+    const body = Buffer.concat([
+      Buffer.from(fields, 'utf8'),
+      opts.content,
+      Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8'),
+    ]);
+
+    await new Promise<void>((resolve, reject) => {
+      const req = http.request(
+        {
+          hostname: this.ip,
+          port: 3030,
+          path: '/uploadFile/upload',
+          method: 'POST',
+          headers: {
+            'Content-Type': `multipart/form-data; boundary=${boundary}`,
+            'Content-Length': body.byteLength,
+          },
+          timeout: 60_000,
+        },
+        (res) => {
+          res.resume();
+          if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
+            resolve();
+          } else {
+            reject(new Error(`Elegoo CC2 upload failed (HTTP ${res.statusCode ?? 0})`));
+          }
+        },
+      );
+      req.on('error', reject);
+      req.on('timeout', () => req.destroy(new Error('Elegoo CC2 upload timed out')));
+      req.end(body);
+    });
+
+    let started = false;
+    if (opts.startNow !== false) {
+      await new Promise((r) => setTimeout(r, 400));
+      await this.startPrint(safeName);
+      started = true;
+    }
+    return { uploaded: true, started, filename: safeName };
+  }
+
+  async setFilamentSlot(slot: number, material: string, colorHex: string): Promise<void> {
+    this.ensureConnected();
+    const slotNum = Math.max(1, Math.min(16, Math.round(slot)));
+    const cleanHex = `#${colorHex.replace('#', '').padStart(6, '0').toUpperCase()}`;
+    const mat = material.trim().toUpperCase() || 'PLA';
+    this.sendCommand(1036, { slot: slotNum - 1, material: mat, color: cleanHex });
+    if (this.state.filamentSlots?.[slotNum - 1]) {
+      this.state.filamentSlots = this.state.filamentSlots.map((s) =>
+        s.slot === slotNum
+          ? { ...s, material: mat, colorHex: cleanHex, status: s.status === 'active' ? 'active' : 'loaded' }
+          : s,
+      );
+      this.emitState();
+    }
   }
 
   async pause(): Promise<void> {
@@ -389,10 +476,7 @@ export class ElegooCc2Driver extends EventEmitter implements IPrinterDriver {
         this.reconnectTimer = setTimeout(() => this.connect(), 5000);
         return;
       }
-      this.client.publish(
-        `elegoo/${this.sn}/${this.clientId}/api_request`,
-        JSON.stringify({ type: 'PING' }),
-      );
+      this.client.publish(`elegoo/${this.sn}/${this.clientId}/api_request`, JSON.stringify({ type: 'PING' }));
     }, 30_000);
   }
 
@@ -423,7 +507,6 @@ export class ElegooCc2Driver extends EventEmitter implements IPrinterDriver {
     if (topic.includes('/register_response')) {
       if (data.error === 'ok') {
         this.connected = true;
-        this.rejected = false;
         if (this.registerTimer) clearInterval(this.registerTimer);
         if (this.slowRegisterTimer) clearInterval(this.slowRegisterTimer);
         this.client?.subscribe(`elegoo/${this.sn}/api_status`, { qos: 1 });
@@ -438,7 +521,6 @@ export class ElegooCc2Driver extends EventEmitter implements IPrinterDriver {
           message: `Registered with Elegoo CC2 (${this.sn})`,
         });
       } else if (data.code === 3) {
-        this.rejected = true;
         if (this.registerTimer) clearInterval(this.registerTimer);
         this.updateConnectionState('rejected');
         if (!this.slowRegisterTimer) {
@@ -454,6 +536,136 @@ export class ElegooCc2Driver extends EventEmitter implements IPrinterDriver {
     } else if (topic.includes('/api_response') && data.method === 1002 && data.result) {
       this.applyStatusDelta(data.result as Record<string, unknown>);
     }
+  }
+
+  /** Parses optional CC2 Canvas / AMS telemetry payload when reported by firmware (never fabricates fake bays). */
+  processStatusDelta(delta: Record<string, unknown>): void {
+    this.applyStatusDelta(delta);
+  }
+
+  private parseCanvasSlots(delta: Record<string, unknown>): {
+    filamentSlots: UnifiedPrinterState['filamentSlots'];
+    filamentRack: UnifiedPrinterState['filamentRack'];
+  } | null {
+    const rawBoxes =
+      (Array.isArray(delta.canvas) && delta.canvas) ||
+      (Array.isArray(delta.canvas_info) && delta.canvas_info) ||
+      (Array.isArray(delta.ams) && delta.ams) ||
+      (Array.isArray(delta.multi_color_box) && delta.multi_color_box) ||
+      null;
+
+    if (rawBoxes) {
+      if (rawBoxes.length === 0) {
+        return {
+          filamentSlots: [
+            { slot: 1, label: 'Ext', material: 'External', colorHex: '#1677ff', status: 'active' },
+          ],
+          filamentRack: {
+            detectedBoxes: 0,
+            totalSlots: 1,
+            supportsSlotEdit: false,
+            source: 'telemetry',
+            note: '1 cuộn ngoài (không phát hiện hộp Canvas)',
+          },
+        };
+      }
+      const boxLetters = ['A', 'B', 'C', 'D'];
+      const out: NonNullable<UnifiedPrinterState['filamentSlots']> = [];
+      let globalSlot = 1;
+      for (let bIdx = 0; bIdx < rawBoxes.length; bIdx++) {
+        const box = rawBoxes[bIdx] as Record<string, unknown> | null;
+        if (!box || typeof box !== 'object') continue;
+        const boxId = typeof box.id === 'number' ? box.id : bIdx;
+        const loadedIdx =
+          typeof box.loaded_slot === 'number'
+            ? box.loaded_slot
+            : typeof box.active_slot === 'number'
+              ? box.active_slot
+              : -1;
+        const slotList =
+          (Array.isArray(box.slots) && box.slots) || (Array.isArray(box.trays) && box.trays) || [];
+        const count = Math.max(4, slotList.length);
+        const prefix = boxLetters[bIdx] ?? `M${bIdx + 1}`;
+        for (let localIdx = 0; localIdx < count; localIdx++) {
+          const item = (slotList[localIdx] ?? {}) as Record<string, unknown>;
+          const rawMat =
+            (typeof item.type === 'string' && item.type) ||
+            (typeof item.material === 'string' && item.material) ||
+            (typeof item.tray_type === 'string' && item.tray_type) ||
+            '';
+          const colorHex =
+            typeof item.colorHex === 'string' && /^#[0-9a-fA-F]{6}$/.test(item.colorHex)
+              ? item.colorHex
+              : typeof item.color === 'string' && /^[0-9a-fA-F]{6,8}$/.test(item.color.replace('#', ''))
+                ? `#${item.color.replace('#', '').slice(0, 6)}`
+                : Array.isArray(item.color) && item.color.length >= 3
+                  ? `#${item.color
+                      .slice(0, 3)
+                      .map((n) =>
+                        Math.max(0, Math.min(255, Number(n) || 0))
+                          .toString(16)
+                          .padStart(2, '0'),
+                      )
+                      .join('')}`
+                  : '#3f4451';
+          const matClean = rawMat.trim();
+          const isEmpty = !matClean || matClean.toLowerCase() === 'empty';
+          const status: 'empty' | 'loaded' | 'active' =
+            loadedIdx === localIdx ? 'active' : isEmpty ? 'empty' : 'loaded';
+          out.push({
+            slot: globalSlot++,
+            label: `${prefix}${localIdx + 1}`,
+            boxId,
+            material: status === 'empty' ? 'Empty' : matClean,
+            colorHex,
+            status,
+          });
+        }
+      }
+      if (out.length > 0) {
+        return {
+          filamentSlots: out,
+          filamentRack: {
+            detectedBoxes: rawBoxes.length,
+            totalSlots: out.length,
+            supportsSlotEdit: false,
+            source: 'telemetry',
+          },
+        };
+      }
+    }
+
+    if (Array.isArray(delta.filament_slots) && delta.filament_slots.length > 0) {
+      const out = (delta.filament_slots as Array<Record<string, unknown>>).map((s, idx) => {
+        const mat = typeof s.material === 'string' && s.material.trim() ? s.material.trim() : 'Empty';
+        const hex =
+          typeof s.colorHex === 'string' && /^#[0-9a-fA-F]{6}$/.test(s.colorHex) ? s.colorHex : '#3f4451';
+        const st: 'empty' | 'loaded' | 'active' =
+          s.status === 'active' || s.status === 'loaded' || s.status === 'empty'
+            ? s.status
+            : mat === 'Empty'
+              ? 'empty'
+              : 'loaded';
+        return {
+          slot: typeof s.slot === 'number' ? s.slot : idx + 1,
+          label: `A${idx + 1}`,
+          material: mat,
+          colorHex: hex,
+          status: st,
+        };
+      });
+      return {
+        filamentSlots: out,
+        filamentRack: {
+          detectedBoxes: Math.max(1, Math.ceil(out.length / 4)),
+          totalSlots: out.length,
+          supportsSlotEdit: false,
+          source: 'telemetry',
+        },
+      };
+    }
+
+    return null;
   }
 
   private applyStatusDelta(delta: Record<string, unknown>): void {
@@ -512,17 +724,11 @@ export class ElegooCc2Driver extends EventEmitter implements IPrinterDriver {
                   ? ms.progress
                   : (prevPrint?.progress ?? 0),
             currentLayer:
-              typeof ps.current_layer === 'number'
-                ? ps.current_layer
-                : (prevPrint?.currentLayer ?? null),
+              typeof ps.current_layer === 'number' ? ps.current_layer : (prevPrint?.currentLayer ?? null),
             totalLayers:
-              typeof ps.total_layer === 'number'
-                ? ps.total_layer
-                : (prevPrint?.totalLayers ?? null),
+              typeof ps.total_layer === 'number' ? ps.total_layer : (prevPrint?.totalLayers ?? null),
             elapsedSec:
-              typeof ps.print_duration === 'number'
-                ? ps.print_duration
-                : (prevPrint?.elapsedSec ?? null),
+              typeof ps.print_duration === 'number' ? ps.print_duration : (prevPrint?.elapsedSec ?? null),
             remainingSec:
               typeof ps.remaining_time_sec === 'number'
                 ? ps.remaining_time_sec
@@ -532,27 +738,24 @@ export class ElegooCc2Driver extends EventEmitter implements IPrinterDriver {
           ? null
           : prevPrint;
 
+    const parsedCanvas = this.parseCanvasSlots(delta);
+
     this.state = {
       ...this.state,
       connectionState: this.connected ? 'connected' : this.state.connectionState,
       workState,
       statusText,
+      filamentSlots: parsedCanvas?.filamentSlots ?? this.state.filamentSlots,
+      filamentRack: parsedCanvas?.filamentRack ?? this.state.filamentRack,
       temperatures: {
         nozzle: {
           actual:
-            typeof ext?.temperature === 'number'
-              ? ext.temperature
-              : this.state.temperatures.nozzle.actual,
-          target:
-            typeof ext?.target === 'number' ? ext.target : this.state.temperatures.nozzle.target,
+            typeof ext?.temperature === 'number' ? ext.temperature : this.state.temperatures.nozzle.actual,
+          target: typeof ext?.target === 'number' ? ext.target : this.state.temperatures.nozzle.target,
         },
         bed: {
-          actual:
-            typeof bed?.temperature === 'number'
-              ? bed.temperature
-              : this.state.temperatures.bed.actual,
-          target:
-            typeof bed?.target === 'number' ? bed.target : this.state.temperatures.bed.target,
+          actual: typeof bed?.temperature === 'number' ? bed.temperature : this.state.temperatures.bed.actual,
+          target: typeof bed?.target === 'number' ? bed.target : this.state.temperatures.bed.target,
         },
         chamber: {
           actual:
@@ -570,8 +773,7 @@ export class ElegooCc2Driver extends EventEmitter implements IPrinterDriver {
       lightOn: typeof led?.status === 'number' ? led.status > 0 : this.state.lightOn,
       camera: {
         ...this.state.camera,
-        available:
-          typeof extDev?.camera === 'boolean' ? extDev.camera : this.state.camera.available,
+        available: typeof extDev?.camera === 'boolean' ? extDev.camera : this.state.camera.available,
       },
       updatedAt: Date.now(),
     };

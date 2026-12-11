@@ -1,9 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  DriverInitConfig,
-  IBrandAdapter,
-  IPrinterDriver,
-} from '../core/printer-driver.interface';
+import type { DriverInitConfig, IBrandAdapter, IPrinterDriver } from '../core/printer-driver.interface';
 import { ElegooCc1Driver } from './drivers/cc1/cc1.driver';
 import { ElegooCc2Driver } from './drivers/cc2/cc2.driver';
 

@@ -1,0 +1,66 @@
+{
+  "generatedAt": "2026-12-11T12:35:00.000Z",
+  "phase": "final_delivery_diagnostics",
+  "requirement10_fortySafetyRejectedRootCauseAudit": {
+    "sourceArchive": "backend/docs/baselines/phase11_2-smoke-test-5stl-29ctx-minimal.zip",
+    "totalExperiments": 435,
+    "recordsClassifiedAsSafetyRejected": 40,
+    "trueHardwareSafetyConstraintViolations": 0,
+    "candidateGenerationBugs": 40,
+    "lifecycleMisclassificationBugs": 40,
+    "breakdownByContext": {
+      "anycubic:kobra-x:0.8:PETG": 8,
+      "bambu:a1:0.8:PLA": 8,
+      "bambu:a1:0.8:PETG": 8,
+      "flashforge:creator-5:0.8:PLA": 8,
+      "flashforge:creator-5:0.8:PETG": 8
+    },
+    "whyElegooCc108HadZeroFailures": "Elegoo Centauri Carbon 0.8mm OEM process profile sets support_type='normal(auto)', whereas Bambu A1 0.8mm, Anycubic Kobra X 0.8mm, and Flashforge Creator 5 0.8mm OEM process profiles set support_type='tree(auto)' with support_line_width=0.82mm.",
+    "breakdownByStrategy": {
+      "adaptive_balanced": 20,
+      "quality_surface_focused": 11,
+      "efficiency_fast_material": 9
+    },
+    "exactErrorMessage": "DirectOrcaCliAdapter error: Slicer failed: There are some incorrect slicing parameters in the 3mf. Please verify the slicing of all plates in Orca Slicer before uploading.",
+    "liveOrca23AblationProof": {
+      "baseline_no_support": "PASS",
+      "enable_support_only_tree_auto_default_tip_0_8mm": "FAIL (tree_support_tip_diameter=0.8mm < support_line_width=0.82mm)",
+      "enable_support_plus_branch_4mm_default_tip_0_8mm": "FAIL",
+      "enable_support_tree_wall_1_default_tip_0_8mm": "FAIL",
+      "enable_support_normal_auto": "PASS",
+      "enable_support_tree_tip_0_9mm": "PASS",
+      "enable_support_tree_tip_1_2mm": "PASS"
+    },
+    "rootCausesAndFixes": [
+      {
+        "id": "ROOT_CAUSE_A_CANDIDATE_GENERATION",
+        "classification": "candidate_generation_bug",
+        "detail": "SupportAdvisor enabled enable_support=true and scaled tree_support_branch_diameter=4mm on 0.8mm nozzles with tree(auto) and support_line_width=0.82mm, without scaling tree_support_tip_diameter (OrcaSlicer default 0.8mm < 0.82mm), triggering OrcaSlicer 2.3.0 C++ Print::validate() rejection on all 4 overhang STLs x 2 adaptive candidates x 5 contexts = 40 runs.",
+        "fix": "Registered canonical parameter `tree_support_tip_diameter` in parameter-registry.ts and updated SupportAdvisor (functional-advisors.service.ts) to emit explicit provenance-tracked `tree_support_tip_diameter = max(0.8, support_line_width + 0.08, nozzle * 1.15)` when tree support is active on wide nozzles (0.92mm on 0.8mm nozzle; no-op on 0.2/0.4/0.6mm nozzles)."
+      },
+      {
+        "id": "ROOT_CAUSE_B_LIFECYCLE_MISCLASSIFICATION",
+        "classification": "evaluator_classification_bug",
+        "detail": "CandidateEvaluationService checked `!validationResult.tier3Passed` before checking `sliceFailureReason`. Because OrcaSlicer failed before generating G-code, Tier 3 never ran (tier3Passed=false, tier12Passed=true, safetyBlockingIssues=[]), causing all 40 slicer runtime errors to be mislabeled `safety_rejected` instead of `slice_failure`.",
+        "fix": "Updated CandidateEvaluationService (candidate-evaluation.service.ts) so `safety_rejected` triggers strictly on `!tier12Passed`, `safetyBlockingIssues.length > 0`, explicit `PRE_SLICE_SAFETY_BLOCK:` / `Blocked by Pre-Slicing Hardware Safety Gate:` reasons, or Tier-3 rejection AFTER slicing succeeded (`!sliceFailureReason && !tier3Passed`). Slicer runtime errors now classify cleanly as `slice_failure`."
+      }
+    ]
+  },
+  "requirement13_kobraXOemReferenceScopeReconciliation": {
+    "previousAuditMarkdownClaim": "38/39 keys (prose summary typo in AUTHORITATIVE_PROFILE_AUDIT_PHASE11_2.md line 21 from Phase 11.2 Pre-Flight)",
+    "actualAuthoritativeReferenceFile": "four-printer-profile-audit.zip -> four-printer-profile-audit/references/kobra-x-oem-gcode-reference.json",
+    "authoritativeReferenceStructure": {
+      "matching_machine_reference_fields_count": 34,
+      "matchedFieldsCount": 33,
+      "missingOrNonMatchingFieldsCount": 1,
+      "soleMissingField": "machine_max_junction_deviation",
+      "referenceValue": "0,0",
+      "installedAnycubicSlicerNext13261115Value": null,
+      "upstreamReferenceFileSeparate": {
+        "file": "four-printer-profile-audit/references/anycubic-kobra-x-upstream-reference.json",
+        "observed_0_4_leaf_fields_count": 11
+      }
+    },
+    "reconciliationConclusion": "There were NEVER 39 keys in kobra-x-oem-gcode-reference.json; the exact programmatic key count of `matching_machine_reference_fields` is 34, of which 33/34 match installed AnycubicSlicerNext 1.3.2611.15 verbatim (including start/end G-code and normal-mode index-0 speed/acceleration arrays) and 1/34 (`machine_max_junction_deviation='0,0'`) is omitted in 1.3.2611.15 JSON (defaults to 0 on Klipper with machine_max_jerk_x/y=20). The earlier '38/39' mention in Markdown has been corrected to '33/34' with this reconciliation note."
+  }
+}

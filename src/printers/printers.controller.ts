@@ -1,3 +1,5 @@
+import * as http from 'node:http';
+import * as https from 'node:https';
 import {
   Body,
   Controller,
@@ -12,12 +14,11 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import * as http from 'node:http';
-import * as https from 'node:https';
+import { streamBambuTls6000Camera } from '../adapters/bambu/protocol/bambu-camera.util';
 import { CurrentUser, Public, Roles } from '../auth/auth.decorators';
 import { type AuthTokenPayload, verifyToken } from '../auth/token.util';
-import { getEnv } from '../config/env';
 import { RateLimit } from '../common/rate-limit.guard';
+import { getEnv } from '../config/env';
 import { PrintersService } from './printers.service';
 
 @Controller('api/printers')
@@ -66,21 +67,85 @@ export class PrintersController {
   }
 
   @Post(':id/commands')
-  sendCommand(
-    @Param('id') id: string,
-    @Body() body: unknown,
-    @CurrentUser() user: AuthTokenPayload,
-  ) {
+  sendCommand(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: AuthTokenPayload) {
     return this.printers.sendCommand(id, body, user);
   }
 
   @Post(':id/validate-gcode')
-  validateGcode(
+  validateGcode(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: AuthTokenPayload) {
+    return this.printers.validateGcode(id, body, user);
+  }
+
+  @Post(':id/upload-print')
+  uploadAndPrint(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: AuthTokenPayload) {
+    return this.printers.uploadAndPrint(id, body, user);
+  }
+
+  @Get(':id/active-gcode')
+  getActiveGcode(@Param('id') id: string, @CurrentUser() user: AuthTokenPayload) {
+    return this.printers.getActiveGcode(id, user);
+  }
+
+  @Get(':id/history')
+  getPrintHistory(
     @Param('id') id: string,
-    @Body() body: unknown,
+    @Query('limit') limit: string | undefined,
     @CurrentUser() user: AuthTokenPayload,
   ) {
-    return this.printers.validateGcode(id, body, user);
+    return this.printers.getPrintHistory(id, user, limit ? Number(limit) : 40);
+  }
+
+  @Roles('admin', 'operator')
+  @Get(':id/files')
+  listFiles(
+    @Param('id') id: string,
+    @Query('dir') dir: string | undefined,
+    @CurrentUser() user: AuthTokenPayload,
+  ) {
+    return this.printers.listPrinterFiles(id, dir || '/', user);
+  }
+
+  @Roles('admin', 'operator')
+  @Delete(':id/files')
+  deleteFile(
+    @Param('id') id: string,
+    @Query('path') remotePath: string,
+    @CurrentUser() user: AuthTokenPayload,
+  ) {
+    return this.printers.deletePrinterFile(id, remotePath, user);
+  }
+
+  @Roles('admin', 'operator')
+  @Get(':id/files/download')
+  async downloadFile(
+    @Param('id') id: string,
+    @Query('path') remotePath: string,
+    @CurrentUser() user: AuthTokenPayload,
+    @Res() res: Response,
+  ) {
+    const { filename, buffer } = await this.printers.downloadPrinterFile(id, remotePath, user);
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${filename.replace(/[^a-zA-Z0-9._-]/g, '_')}"`,
+    );
+    res.setHeader('Content-Length', String(buffer.length));
+    res.end(buffer);
+  }
+
+  @Roles('admin', 'operator')
+  @Post(':id/files/print')
+  startLocalFile(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: AuthTokenPayload) {
+    return this.printers.startPrinterLocalFile(id, body, user);
+  }
+
+  @Get(':id/camera-info')
+  async getCameraInfo(@Param('id') id: string, @CurrentUser() user: AuthTokenPayload) {
+    const resolved = await this.printers.resolveCameraStream(id, user);
+    return {
+      protocol: resolved.protocol,
+      webrtcUrl: resolved.protocol === 'webrtc' ? resolved.streamUrl : null,
+    };
   }
 
   @Public()
@@ -99,30 +164,30 @@ export class PrintersController {
       throw new UnauthorizedException('Invalid or missing camera stream token');
     }
 
-    const { streamUrl } = await this.printers.resolveCameraStream(id, user);
+    const { streamUrl, bambuLocalCamera } = await this.printers.resolveCameraStream(id, user);
+    if (bambuLocalCamera) {
+      streamBambuTls6000Camera(bambuLocalCamera.ip, bambuLocalCamera.accessCode, req, res);
+      return;
+    }
     const client = streamUrl.startsWith('https://') ? https : http;
 
-    const upstream = client.get(
-      streamUrl,
-      { timeout: 15_000, rejectUnauthorized: false },
-      (upstreamRes) => {
-        upstreamRes.on('error', () => {
-          if (!res.writableEnded) res.end();
-        });
-        if (!upstreamRes.statusCode || upstreamRes.statusCode >= 400) {
-          if (!res.headersSent) {
-            res.status(upstreamRes.statusCode ?? 502).end('Camera stream unavailable');
-          }
-          upstreamRes.resume();
-          return;
+    const upstream = client.get(streamUrl, { timeout: 15_000, rejectUnauthorized: false }, (upstreamRes) => {
+      upstreamRes.on('error', () => {
+        if (!res.writableEnded) res.end();
+      });
+      if (!upstreamRes.statusCode || upstreamRes.statusCode >= 400) {
+        if (!res.headersSent) {
+          res.status(upstreamRes.statusCode ?? 502).end('Camera stream unavailable');
         }
-        const contentType = upstreamRes.headers['content-type'] ?? 'application/octet-stream';
-        res.setHeader('Content-Type', contentType);
-        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-        res.setHeader('X-Accel-Buffering', 'no');
-        upstreamRes.pipe(res);
-      },
-    );
+        upstreamRes.resume();
+        return;
+      }
+      const contentType = upstreamRes.headers['content-type'] ?? 'application/octet-stream';
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.setHeader('X-Accel-Buffering', 'no');
+      upstreamRes.pipe(res);
+    });
 
     upstream.on('timeout', () => {
       upstream.destroy();

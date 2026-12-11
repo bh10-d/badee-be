@@ -1,0 +1,370 @@
+{
+  "generatedAt": "2026-12-11T07:52:36.251Z",
+  "phase": "11.1",
+  "status": "PASS_REAL_RUNTIME",
+  "runtimeEnvironment": {
+    "dockerImage": "printfarm-offline-slicing-lab:latest",
+    "networkMode": "none (strictly air-gapped)",
+    "slicerEngine": "OrcaSlicer 2.3.0",
+    "hostDatabase": "PostgreSQL printfarm_v2_staging (production untouched)",
+    "pilotEndToEndDurationNote": "~3m50s across 5 unclassified STLs x max 10 candidates (concurrency=2)",
+    "prunedReplayMs": 3428
+  },
+  "hostContextSnapshot": {
+    "bytes": 75551,
+    "knowledgeEntryCount": 0,
+    "evidenceCount": 0,
+    "virtualExperienceCount": 0,
+    "secretsScrubbed": true
+  },
+  "dryRunDiscovery": {
+    "totalStlFilesFound": 8,
+    "validUniqueModels": 6,
+    "exactDuplicatesSkipped": 1,
+    "invalidModelsFailed": 1,
+    "printerCompatibleModels": 5,
+    "printerIncompatibleModels": 1,
+    "leakageCheckPassed": true,
+    "countsBySplit": {
+      "development": 4,
+      "validation": 1,
+      "held_out": 1
+    },
+    "missingGeometryCoverageCount": 1,
+    "modelPlansCount": 6
+  },
+  "batchExecution": {
+    "batchId": "batch_auto_1796975023930_0c4ce5",
+    "modelsCompleted": 5,
+    "experimentsCommitted": 49,
+    "effectiveCount": 44,
+    "selectiveRetainedGcodes": 9,
+    "minimalRetainedGcodes": 0,
+    "byModel": [
+      {
+        "modelId": "mdl_001_e6ec1f2c",
+        "filename": "download_8831.stl",
+        "modelFamily": "fam_e6ec1f2cf7",
+        "datasetSplit": "development",
+        "purpose": "unknown",
+        "candidatesTotal": 10,
+        "effectiveCount": 9,
+        "nonEffectiveCount": 1,
+        "strategies": [
+          "immutable_baseline (effective)",
+          "adaptive_balanced (effective)",
+          "quality_surface_focused (effective)",
+          "efficiency_fast_material (effective)",
+          "reliability_conservative (effective)",
+          "refinement_tilt_statue_reorient (effective)",
+          "adaptive_bridge_cooling (effective)",
+          "adaptive_local_fine_z_band (effective)",
+          "adaptive_infill_motion_relief (effective)",
+          "adaptive_support_strategy_alt (no_op)"
+        ],
+        "paretoFrontierIds": [],
+        "minTimeSec": 2830,
+        "maxTimeSec": 5045,
+        "minMaterialG": 23.9,
+        "maxMaterialG": 30.2,
+        "qualityRange": [
+          69,
+          75
+        ],
+        "reliabilityRange": [
+          84,
+          88
+        ]
+      },
+      {
+        "modelId": "mdl_002_fe71d81a",
+        "filename": "statue_scan_raw.stl",
+        "modelFamily": "fam_fe71d81a7b",
+        "datasetSplit": "development",
+        "purpose": "unknown",
+        "candidatesTotal": 9,
+        "effectiveCount": 8,
+        "nonEffectiveCount": 1,
+        "strategies": [
+          "immutable_baseline (effective)",
+          "adaptive_balanced (no_op)",
+          "quality_surface_focused (effective)",
+          "efficiency_fast_material (effective)",
+          "reliability_conservative (effective)",
+          "refinement_tilt_statue_reorient (effective)",
+          "adaptive_local_fine_z_band (effective)",
+          "adaptive_infill_motion_relief (effective)",
+          "adaptive_surface_precision_refine (effective)"
+        ],
+        "paretoFrontierIds": [],
+        "minTimeSec": 1504,
+        "maxTimeSec": 2407,
+        "minMaterialG": 8.7,
+        "maxMaterialG": 10,
+        "qualityRange": [
+          68,
+          76
+        ],
+        "reliabilityRange": [
+          90,
+          91
+        ]
+      },
+      {
+        "modelId": "mdl_003_cafac481",
+        "filename": "print_item_X.STL",
+        "modelFamily": "fam_cafac4814b",
+        "datasetSplit": "validation",
+        "purpose": "unknown",
+        "candidatesTotal": 10,
+        "effectiveCount": 9,
+        "nonEffectiveCount": 1,
+        "strategies": [
+          "immutable_baseline (effective)",
+          "adaptive_balanced (effective)",
+          "quality_surface_focused (effective)",
+          "efficiency_fast_material (effective)",
+          "reliability_conservative (effective)",
+          "refinement_tilt_statue_reorient (effective)",
+          "adaptive_tall_stability_motion (no_op)",
+          "adaptive_bridge_cooling (effective)",
+          "adaptive_local_fine_z_band (effective)",
+          "adaptive_infill_motion_relief (effective)"
+        ],
+        "paretoFrontierIds": [],
+        "minTimeSec": 4498,
+        "maxTimeSec": 6198,
+        "minMaterialG": 20.4,
+        "maxMaterialG": 30.4,
+        "qualityRange": [
+          71,
+          75
+        ],
+        "reliabilityRange": [
+          74,
+          77
+        ]
+      },
+      {
+        "modelId": "mdl_004_74a7de08",
+        "filename": "case_draft_v2.stl",
+        "modelFamily": "fam_74a7de08ce",
+        "datasetSplit": "development",
+        "purpose": "unknown",
+        "candidatesTotal": 10,
+        "effectiveCount": 9,
+        "nonEffectiveCount": 1,
+        "strategies": [
+          "immutable_baseline (effective)",
+          "adaptive_balanced (effective)",
+          "quality_surface_focused (effective)",
+          "efficiency_fast_material (effective)",
+          "reliability_conservative (effective)",
+          "adaptive_thin_wall_arachne (effective)",
+          "adaptive_bridge_cooling (effective)",
+          "adaptive_local_fine_z_band (effective)",
+          "adaptive_infill_motion_relief (effective)",
+          "adaptive_support_strategy_alt (no_op)"
+        ],
+        "paretoFrontierIds": [],
+        "minTimeSec": 1347,
+        "maxTimeSec": 1791,
+        "minMaterialG": 13.5,
+        "maxMaterialG": 14.4,
+        "qualityRange": [
+          70,
+          78
+        ],
+        "reliabilityRange": [
+          84,
+          84
+        ]
+      },
+      {
+        "modelId": "mdl_005_1feb655f",
+        "filename": "thing_4029.STL",
+        "modelFamily": "fam_1feb655fe3",
+        "datasetSplit": "development",
+        "purpose": "unknown",
+        "candidatesTotal": 10,
+        "effectiveCount": 9,
+        "nonEffectiveCount": 1,
+        "strategies": [
+          "immutable_baseline (effective)",
+          "adaptive_balanced (effective)",
+          "quality_surface_focused (effective)",
+          "efficiency_fast_material (effective)",
+          "reliability_conservative (effective)",
+          "adaptive_bridge_cooling (effective)",
+          "adaptive_local_fine_z_band (effective)",
+          "adaptive_infill_motion_relief (effective)",
+          "adaptive_support_strategy_alt (no_op)",
+          "adaptive_surface_precision_refine (effective)"
+        ],
+        "paretoFrontierIds": [],
+        "minTimeSec": 1591,
+        "maxTimeSec": 3386,
+        "minMaterialG": 12.2,
+        "maxMaterialG": 16.1,
+        "qualityRange": [
+          72,
+          76
+        ],
+        "reliabilityRange": [
+          81,
+          88
+        ]
+      }
+    ]
+  },
+  "storageMetrics": {
+    "modelsInputBytes": 92430,
+    "hostContextZipBytes": 75551,
+    "workspaceAfterMinimalBytes": 6404608,
+    "selectiveResultZipBytes": 4767088,
+    "minimalResultZipBytes": 187306,
+    "minimalZipGcodeFilesCount": 0,
+    "minimalZipStlFilesCount": 0
+  },
+  "preflightLiveEvidence": {
+    "pressureAdvanceEffectiveVerified": "44/44 (effective=0.036, enable_pa=1)",
+    "effectiveRetractionVerified": "44/44 (effective=0.8mm)",
+    "effectiveChecksSample": [],
+    "localFineZExecutedEffective": true,
+    "localFineZVerification": {
+      "requested": true,
+      "supportedByEngine": true,
+      "effective": true,
+      "status": "effective",
+      "baseLayerHeightRequestedMm": 0.2,
+      "bandsChecked": [
+        {
+          "minZMm": 26.4,
+          "maxZMm": 44,
+          "requestedLocalLayerHeightMm": 0.12,
+          "observedInBandHeightsMm": [
+            0.12
+          ],
+          "observedOutsideBandHeightsMm": [
+            0.2
+          ],
+          "inBandMatchesRequested": true,
+          "outsideBandPreservesBase": true,
+          "noGlobalLeakage": true,
+          "monotonicTransitions": true
+        }
+      ],
+      "supportCompatibility": {
+        "supportEnabled": false,
+        "supportType": "normal(auto)",
+        "compatible": true,
+        "reason": "Supported (no supports enabled) via Metadata/layer_config_ranges.xml (1-based object id)."
+      },
+      "failureReasons": []
+    },
+    "localFineZSceneSnapshotPreservedInMinimalZip": true,
+    "prunedReplayVerification": {
+      "experimentId": "exp_e8f4e2794e4a7d41",
+      "strategy": "adaptive_local_fine_z_band",
+      "replayedFromPrunedGcode": true,
+      "normalizedToolpathMatches": true,
+      "metricsMatch": true
+    },
+    "experimentsWithPatchProvenance": 44,
+    "experimentsWithKnowledgeAttribution": 23,
+    "allPhysicalQcUnknown": true,
+    "allDefaultPurposeUnknown": true,
+    "experimentsWithEvidenceIds": 44,
+    "communityHypothesisCount": 0,
+    "validationSummarySample": {
+      "tier3Passed": true,
+      "tier12Passed": true,
+      "firmwareAudit": {
+        "brand": "anycubic",
+        "model": "kobra-x",
+        "profileId": "anycubic_kobra_x_hybrid",
+        "forbiddenCommands": [],
+        "supportedCommands": [
+          "EXCLUDE_OBJECT_DEFINE",
+          "EXCLUDE_OBJECT_END",
+          "EXCLUDE_OBJECT_START",
+          "G9111",
+          "M900",
+          "SET_VELOCITY_LIMIT"
+        ],
+        "translatedCommands": [],
+        "unverifiedCommands": [],
+        "verificationStatus": "partially_verified",
+        "unsupportedCommands": [],
+        "recommendedOrcaFlavor": "klipper",
+        "verifiedFirmwareVersions": [
+          "OEM AnycubicSlicerNext 2.0.0.7 golden output (2026-12-03, Bishop 495L)"
+        ]
+      },
+      "safetyBlockingIssues": [],
+      "effectiveConfigVerified": true,
+      "effectiveConfigDiscrepancies": []
+    },
+    "effectiveConfigVerifiedAll": "44/44",
+    "effectiveConfigZeroDiscrepancies": true,
+    "localFineZEffectiveCount": 5,
+    "localFineZModels": [
+      "mdl_001_e6ec1f2c",
+      "mdl_002_fe71d81a",
+      "mdl_003_cafac481",
+      "mdl_004_74a7de08",
+      "mdl_005_1feb655f"
+    ]
+  },
+  "hostDatabaseImport": {
+    "firstImport": {
+      "ok": true,
+      "imported": 49,
+      "rejected": 0,
+      "missingHostStlHashesCount": 5,
+      "missingHostStlFiles": [
+        "download_8831.stl",
+        "statue_scan_raw.stl",
+        "print_item_X.STL",
+        "case_draft_v2.stl",
+        "thing_4029.STL"
+      ]
+    },
+    "secondImportIdempotent": {
+      "ok": true,
+      "imported": 0
+    },
+    "protectedTablesUntouched": true,
+    "preProtected": {
+      "tunedProfiles": 0,
+      "knowledgeEntries": 62,
+      "printJobs": 19,
+      "virtualExpsBefore": 50
+    },
+    "postProtected": {
+      "tunedProfiles": 0,
+      "knowledgeEntries": 62,
+      "printJobs": 19,
+      "virtualExpsAfter": 99
+    },
+    "splitCountsInStagingDb": {
+      "development": 39,
+      "nonDevelopment": 10
+    },
+    "nonUnknownPhysicalQcInDb": 0
+  },
+  "liveExperienceRagCheck": {
+    "developmentEval": {
+      "returned": 39,
+      "validationExcluded": 10,
+      "heldOutExcluded": 0,
+      "nonDevLeak": 0
+    },
+    "benchmarkEval": {
+      "returned": 39,
+      "validationExcluded": 10,
+      "heldOutExcluded": 0,
+      "nonDevLeak": 0
+    }
+  }
+}

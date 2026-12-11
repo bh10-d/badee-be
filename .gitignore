@@ -2,6 +2,17 @@ node_modules/
 dist/
 .env
 *.log
+*.pcapng
+*.etl
+*.tsbuildinfo
 storage/
+uploads/
+tai-lieu-check/
+gpt-opt-v1/
+GPT-OPT-V1-*.json
+upgrade.md
+docs/baselines/*-artifacts/
+docs/baselines/*.7z
+docs/baselines/*.zip
 .DS_Store
 Thumbs.db

@@ -16,11 +16,7 @@ function base64UrlDecode(input: string): Buffer {
   return Buffer.from(input, 'base64url');
 }
 
-export function signToken(
-  payload: Omit<AuthTokenPayload, 'exp'>,
-  secret: string,
-  ttlSec: number,
-): string {
+export function signToken(payload: Omit<AuthTokenPayload, 'exp'>, secret: string, ttlSec: number): string {
   const header = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const body = base64UrlEncode(
     JSON.stringify({

@@ -1,0 +1,292 @@
+{
+  "schemaVersion": "1.0.0",
+  "scannedAt": "2026-12-11T07:43:43.908Z",
+  "modelsDirectory": "/data/models",
+  "unitAssumption": "mm_assumed_stl_unitless",
+  "printerBuildVolumeMm": {
+    "x": 260,
+    "y": 260,
+    "z": 260
+  },
+  "totals": {
+    "totalStlFilesFound": 8,
+    "validUniqueModels": 6,
+    "exactDuplicatesSkipped": 1,
+    "invalidModelsFailed": 1,
+    "scaleVariantsDetected": 0,
+    "nearDuplicatesDetected": 0,
+    "printerCompatibleModels": 5,
+    "printerIncompatibleModels": 1,
+    "modelsNeedingReview": 4
+  },
+  "geometryTagDistribution": {
+    "organic_curved": {
+      "count": 1,
+      "pctOfValid": 16.7
+    },
+    "mechanical_flat": {
+      "count": 4,
+      "pctOfValid": 66.7
+    },
+    "mixed_geometry": {
+      "count": 1,
+      "pctOfValid": 16.7
+    },
+    "tall_slender": {
+      "count": 1,
+      "pctOfValid": 16.7
+    },
+    "low_wide": {
+      "count": 2,
+      "pctOfValid": 33.3
+    },
+    "high_overhang": {
+      "count": 4,
+      "pctOfValid": 66.7
+    },
+    "bridge_sensitive": {
+      "count": 4,
+      "pctOfValid": 66.7
+    },
+    "thin_wall": {
+      "count": 1,
+      "pctOfValid": 16.7
+    },
+    "fine_detail": {
+      "count": 2,
+      "pctOfValid": 33.3
+    },
+    "shallow_slope": {
+      "count": 1,
+      "pctOfValid": 16.7
+    },
+    "low_bed_contact": {
+      "count": 0,
+      "pctOfValid": 0
+    },
+    "complex_mesh": {
+      "count": 2,
+      "pctOfValid": 33.3
+    }
+  },
+  "dimensionSummaryMm": {
+    "x": {
+      "min": 30,
+      "median": 48,
+      "max": 310
+    },
+    "y": {
+      "min": 30,
+      "median": 42.5,
+      "max": 80
+    },
+    "z": {
+      "min": 24,
+      "median": 39,
+      "max": 95
+    },
+    "byScaleClass": {
+      "miniature_under_60mm": 3,
+      "medium_60_150mm": 2,
+      "large_over_150mm": 1
+    }
+  },
+  "complexityDistribution": {
+    "low_under_5k": 6,
+    "medium_5k_50k": 0,
+    "high_50k_200k": 0,
+    "ultra_over_200k": 0
+  },
+  "modelFamilies": [
+    {
+      "geometryFamilyId": "fam_e6ec1f2cf7",
+      "datasetSplit": "development",
+      "memberCount": 1,
+      "memberFiles": [
+        "download_8831.stl"
+      ],
+      "hasScaleVariants": false,
+      "hasNearDuplicates": false,
+      "dominantTags": [
+        "mechanical_flat",
+        "high_overhang",
+        "bridge_sensitive",
+        "complex_mesh"
+      ]
+    },
+    {
+      "geometryFamilyId": "fam_fe71d81a7b",
+      "datasetSplit": "development",
+      "memberCount": 1,
+      "memberFiles": [
+        "statue_scan_raw.stl"
+      ],
+      "hasScaleVariants": false,
+      "hasNearDuplicates": false,
+      "dominantTags": [
+        "organic_curved",
+        "shallow_slope"
+      ]
+    },
+    {
+      "geometryFamilyId": "fam_cafac4814b",
+      "datasetSplit": "validation",
+      "memberCount": 1,
+      "memberFiles": [
+        "sub_a/print_item_X.STL"
+      ],
+      "hasScaleVariants": false,
+      "hasNearDuplicates": false,
+      "dominantTags": [
+        "mechanical_flat",
+        "tall_slender",
+        "high_overhang",
+        "bridge_sensitive"
+      ]
+    },
+    {
+      "geometryFamilyId": "fam_74a7de08ce",
+      "datasetSplit": "development",
+      "memberCount": 1,
+      "memberFiles": [
+        "sub_b/case_draft_v2.stl"
+      ],
+      "hasScaleVariants": false,
+      "hasNearDuplicates": false,
+      "dominantTags": [
+        "mechanical_flat",
+        "low_wide",
+        "high_overhang",
+        "bridge_sensitive",
+        "thin_wall",
+        "fine_detail",
+        "complex_mesh"
+      ]
+    },
+    {
+      "geometryFamilyId": "fam_1feb655fe3",
+      "datasetSplit": "development",
+      "memberCount": 1,
+      "memberFiles": [
+        "sub_b/nested/thing_4029.STL"
+      ],
+      "hasScaleVariants": false,
+      "hasNearDuplicates": false,
+      "dominantTags": [
+        "mixed_geometry",
+        "high_overhang",
+        "bridge_sensitive",
+        "fine_detail"
+      ]
+    },
+    {
+      "geometryFamilyId": "fam_be70992b35",
+      "datasetSplit": "held_out",
+      "memberCount": 1,
+      "memberFiles": [
+        "too_big_for_kobra.stl"
+      ],
+      "hasScaleVariants": false,
+      "hasNearDuplicates": false,
+      "dominantTags": [
+        "mechanical_flat",
+        "low_wide"
+      ]
+    }
+  ],
+  "missingGeometryCoverage": [
+    {
+      "tag": "low_bed_contact",
+      "suggestion": "Add tapered bases/legs to test brim adhesion & Z-hop knockover protection."
+    }
+  ],
+  "incompatibleWithPrinterModels": [
+    {
+      "modelId": "mdl_006_be70992b",
+      "relativePath": "too_big_for_kobra.stl",
+      "boundingBoxMm": {
+        "x": 310,
+        "y": 80,
+        "z": 40
+      },
+      "reasons": [
+        "Exceeds build volume (310.0×80.0×40.0mm vs printer 260×260×260mm). Not auto-scaled."
+      ]
+    }
+  ],
+  "modelsNeedingReview": [
+    {
+      "modelId": "mdl_001_e6ec1f2c",
+      "relativePath": "download_8831.stl",
+      "reasons": [
+        "Open or non-manifold edges detected; verify watertightness before relying on volume metrics."
+      ]
+    },
+    {
+      "modelId": "mdl_003_cafac481",
+      "relativePath": "sub_a/print_item_X.STL",
+      "reasons": [
+        "Open or non-manifold edges detected; verify watertightness before relying on volume metrics."
+      ]
+    },
+    {
+      "modelId": "mdl_004_74a7de08",
+      "relativePath": "sub_b/case_draft_v2.stl",
+      "reasons": [
+        "Open or non-manifold edges detected; verify watertightness before relying on volume metrics."
+      ]
+    },
+    {
+      "modelId": "mdl_006_be70992b",
+      "relativePath": "too_big_for_kobra.stl",
+      "reasons": [
+        "Exceeds build volume (310.0×80.0×40.0mm vs printer 260×260×260mm). Not auto-scaled."
+      ]
+    }
+  ],
+  "exactDuplicates": [
+    {
+      "relativePath": "sub_a/copy_of_8831.STL",
+      "filename": "copy_of_8831.STL",
+      "stlSha256": "e6ec1f2cf7f5acadc8ec0ab2fb0df0099e324b4ea3a7ceb00a007ac056714b74",
+      "stlBytes": 3684,
+      "canonicalModelId": "mdl_001_e6ec1f2c",
+      "canonicalRelativePath": "download_8831.stl"
+    }
+  ],
+  "importErrors": [
+    {
+      "relativePath": "corrupt_download.stl",
+      "filename": "corrupt_download.stl",
+      "stlBytes": 27,
+      "stage": "format_check",
+      "error": "Buffer matches neither binary STL (84 + 50*N bytes) nor ASCII STL vertex syntax"
+    }
+  ],
+  "splitManifest": {
+    "policy": {
+      "developmentRatio": 0.7,
+      "validationRatio": 0.15,
+      "heldOutRatio": 0.15,
+      "seed": 20261211
+    },
+    "totalValidModels": 6,
+    "totalFamilies": 6,
+    "countsBySplit": {
+      "development": 4,
+      "validation": 1,
+      "held_out": 1
+    },
+    "familyAssignments": {
+      "fam_e6ec1f2cf7": "development",
+      "fam_1feb655fe3": "development",
+      "fam_fe71d81a7b": "development",
+      "fam_74a7de08ce": "development",
+      "fam_cafac4814b": "validation",
+      "fam_be70992b35": "held_out"
+    },
+    "leakageCheckPassed": true,
+    "leakageViolations": [],
+    "retrievalEligibilityNote": "validation and held_out splits are hard-excluded from Experience RAG during evaluation (development only)."
+  }
+}

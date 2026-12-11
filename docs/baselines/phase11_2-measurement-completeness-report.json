@@ -1,0 +1,338 @@
+{
+  "generatedAt": "2026-12-11T10:33:50.429Z",
+  "phase": "11.2_final_data_integrity_gate",
+  "benchmarkMode": "OEM_NATIVE_BENCHMARK",
+  "registryDigest": "4686db72be753770184e8d5bef4478fb59381c12179eed6393b9c082cea90295",
+  "rootCauseAudit": {
+    "historicalNullFieldsInPriorPilotReport": {
+      "totalMaterialGrams": {
+        "cause": "Report-mapping typo in pilot aggregator script (`measurementReport.material.totalGrams` instead of canonical `measurementReport.material.totalMaterialGrams`). Canonical SQLite, Compact Export, and PostgreSQL already contained the exact measured grams.",
+        "status": "FIXED_AND_VERIFIED"
+      },
+      "peakCommandedFlowMm3S": {
+        "cause": "Report-mapping typo in pilot aggregator script (`measurementReport.extrusion.commandedFlowMm3S.max` instead of canonical `measurementReport.extrusion.commandedVolumetricFlowMm3S.max`).",
+        "status": "FIXED_AND_VERIFIED"
+      },
+      "timeAttribution": {
+        "cause": "Genuine pipeline persistence gap: `PrintTimeAttributionReport` was computed transiently during evaluation/slicing but was NOT persisted on `VirtualExperimentRecordV2`, `CompactExperimentRow`, or PostgreSQL `metricsJson`.",
+        "status": "FIXED_END_TO_END_AND_VERIFIED"
+      }
+    },
+    "zeroFakeValuePolicy": "No null metric is ever backfilled with 0 or fabricated estimates; incomplete effective rows are explicitly flagged `measurementCompleteness.complete = false` and hard-blocked from Experience RAG (`ragEligible = false`)."
+  },
+  "endToEndSixStageVerification": {
+    "stage1_rawGcode": {
+      "source": "Real OrcaSlicer 2.3.0 inside Docker (--network none)",
+      "partAContextsSliced": 29,
+      "partBExperimentsSliced": 96
+    },
+    "stage2_canonicalMeasurement": {
+      "partAEffectiveCount": 29,
+      "partAComplete9MetricsCount": 29,
+      "partANonNullEstimatedTimeSec": 29,
+      "partANonNullTotalMaterialGrams": 29,
+      "partANonNullPeakCommandedFlowMm3S": 29,
+      "partBEffectiveCount": 80,
+      "partBComplete9MetricsCount": 80
+    },
+    "stage3_independentEvaluation": {
+      "partAWithFullQualityReliabilityConfidence": 29,
+      "partBEffectiveWithFullQualityReliabilityConfidence": 80
+    },
+    "stage4_localSqliteStore": {
+      "partBEffectiveRowsAudited": 80,
+      "partBComplete9MetricsCount": 80
+    },
+    "stage5_compactMinimalExport": {
+      "partAEquivalence": {
+        "equivalent": true,
+        "minimalZipBytes": 279477,
+        "fullZipBytes": 3042747,
+        "minimalRetainedGcodes": 0,
+        "fullRetainedGcodes": 29,
+        "experimentCountCompared": 29,
+        "configSnapshotsCompared": 91,
+        "modelsCompared": 1,
+        "checkedDimensions": {
+          "experimentsCanonicalEqual": true,
+          "configAndSceneSnapshotsEqual": true,
+          "modelsAndGeometryEqual": true,
+          "knowledgeReferencesEqual": true,
+          "paretoFrontiersEqual": true,
+          "failuresEqual": true
+        },
+        "schemaCompleteness": {
+          "effectiveTotal": 29,
+          "effectiveCompleteCount": 29,
+          "effectiveIncompleteCount": 0,
+          "incompleteExperimentIds": []
+        },
+        "divergences": []
+      },
+      "partBEquivalence": {
+        "equivalent": true,
+        "minimalZipBytes": 648251,
+        "fullZipBytes": 55509159,
+        "minimalRetainedGcodes": 0,
+        "fullRetainedGcodes": 96,
+        "experimentCountCompared": 96,
+        "configSnapshotsCompared": 183,
+        "modelsCompared": 2,
+        "checkedDimensions": {
+          "experimentsCanonicalEqual": true,
+          "configAndSceneSnapshotsEqual": true,
+          "modelsAndGeometryEqual": true,
+          "knowledgeReferencesEqual": true,
+          "paretoFrontiersEqual": true,
+          "failuresEqual": true
+        },
+        "schemaCompleteness": {
+          "effectiveTotal": 80,
+          "effectiveCompleteCount": 80,
+          "effectiveIncompleteCount": 0,
+          "incompleteExperimentIds": []
+        },
+        "divergences": []
+      },
+      "partBMinimalZipPath": "E:\\hoctap\\Language\\Typescript\\print-farm\\elegoo-web\\backend\\docs\\baselines\\phase11_2-partB-96exp-minimal.zip",
+      "partBMinimalZipBytes": 648251,
+      "partBManifestCompletenessSummary": {
+        "effectiveTotal": 80,
+        "effectiveCompleteCount": 80,
+        "effectiveIncompleteCount": 0,
+        "ragEligibleCount": 44
+      }
+    },
+    "stage6_postgresqlStagingImport": {
+      "targetDatabase": "printfarm_v2_staging",
+      "importedRowsCount": 96,
+      "expectedRowsCount": 96,
+      "effectiveRowsCount": 80,
+      "complete9MetricsCount": 80,
+      "timeAttributionPersistedCount": 80,
+      "filamentProfileIdentityPersistedCount": 96,
+      "benchmarkModeTaggedCount": 96,
+      "perCriticalMetricPassCounts": {
+        "estimatedPrintTimeSec": 80,
+        "totalMaterialGrams": 80,
+        "materialDistributionByFeature": 80,
+        "supportMaterial": 80,
+        "objectAndSupportLayerCounts": 80,
+        "commandedVolumetricFlowStats": 80,
+        "travelAndExtrusionDistances": 80,
+        "timeAttribution": 80,
+        "qualityReliabilityConfidenceReports": 80
+      }
+    }
+  },
+  "authoritativeProfileFinalVerification": {
+    "kobraXOemReference33Of34Delta": {
+      "matchedFields": 33,
+      "totalReferenceMachineFields": 34,
+      "soleNonMatchingField": "machine_max_junction_deviation",
+      "referenceValue": "0,0",
+      "installedAnycubicSlicerNext13261115Value": null,
+      "technicalExplanation": "Kobra X uses Klipper firmware with machine_max_jerk_x/y = 20 mm/s; AnycubicSlicerNext 1.3.2611.15 machine JSON omits machine_max_junction_deviation (defaults to 0 in Orca/Prusa/Anycubic engine). All 33 remaining fields including verbatim machine_start_gcode & machine_end_gcode match 100%."
+    },
+    "elegooCc102MmVolumetricApplicability": [
+      {
+        "contextId": "elegoo:cc1:0.2:PETG",
+        "filamentProfileName": "Elegoo PETG @ECC",
+        "oemCompatiblePrintersIncludes02": true,
+        "oemPresetMaxVolumetricMm3S": 11,
+        "commandedFlowP95Mm3S": 2.25,
+        "commandedFlowMaxOverallMm3S": 17.64,
+        "objectOnlyMaxFlowMm3S": 2.8,
+        "nonObjectPurgeMaxFlowMm3S": 17.64,
+        "flowByFeature": {
+          "Outer wall": {
+            "segments": 3681,
+            "flowP50Mm3S": 1.1,
+            "flowP95Mm3S": 1.1,
+            "flowMaxMm3S": 1.38
+          },
+          "Inner wall": {
+            "segments": 11051,
+            "flowP50Mm3S": 1.9,
+            "flowP95Mm3S": 1.9,
+            "flowMaxMm3S": 1.96
+          },
+          "Overhang wall": {
+            "segments": 28,
+            "flowP50Mm3S": 0.1,
+            "flowP95Mm3S": 0.1,
+            "flowMaxMm3S": 0.19
+          },
+          "Sparse infill": {
+            "segments": 29883,
+            "flowP50Mm3S": 2.2460829357500844,
+            "flowP95Mm3S": 2.2460829357500844,
+            "flowMaxMm3S": 2.25
+          },
+          "Internal solid infill": {
+            "segments": 23659,
+            "flowP50Mm3S": 1.9,
+            "flowP95Mm3S": 1.9,
+            "flowMaxMm3S": 2.8
+          },
+          "Top surface": {
+            "segments": 1299,
+            "flowP50Mm3S": 1.5,
+            "flowP95Mm3S": 1.5,
+            "flowMaxMm3S": 1.57
+          },
+          "Bottom surface": {
+            "segments": 577,
+            "flowP50Mm3S": 2.3,
+            "flowP95Mm3S": 2.3,
+            "flowMaxMm3S": 2.37
+          },
+          "Bridge": {
+            "segments": 260,
+            "flowP50Mm3S": 0.1,
+            "flowP95Mm3S": 0.1,
+            "flowMaxMm3S": 0.98
+          },
+          "Internal bridge": {
+            "segments": 1873,
+            "flowP50Mm3S": 2.3,
+            "flowP95Mm3S": 2.3,
+            "flowMaxMm3S": 2.33
+          },
+          "Skirt/Brim": {
+            "segments": 1035,
+            "flowP50Mm3S": 1.3,
+            "flowP95Mm3S": 1.3,
+            "flowMaxMm3S": 1.97
+          },
+          "Other/Purge": {
+            "segments": 10,
+            "flowP50Mm3S": 13.9,
+            "flowP95Mm3S": 17.63873375296769,
+            "flowMaxMm3S": 17.64
+          }
+        }
+      },
+      {
+        "contextId": "elegoo:cc1:0.2:PLA",
+        "filamentProfileName": "Elegoo PLA @ECC",
+        "oemCompatiblePrintersIncludes02": true,
+        "oemPresetMaxVolumetricMm3S": 21,
+        "commandedFlowP95Mm3S": 2.25,
+        "commandedFlowMaxOverallMm3S": 33.67,
+        "objectOnlyMaxFlowMm3S": 2.8,
+        "nonObjectPurgeMaxFlowMm3S": 33.67,
+        "flowByFeature": {
+          "Outer wall": {
+            "segments": 3681,
+            "flowP50Mm3S": 1.1,
+            "flowP95Mm3S": 1.1,
+            "flowMaxMm3S": 1.38
+          },
+          "Inner wall": {
+            "segments": 11051,
+            "flowP50Mm3S": 1.9,
+            "flowP95Mm3S": 1.9,
+            "flowMaxMm3S": 1.96
+          },
+          "Overhang wall": {
+            "segments": 28,
+            "flowP50Mm3S": 0.1,
+            "flowP95Mm3S": 0.1,
+            "flowMaxMm3S": 0.19
+          },
+          "Sparse infill": {
+            "segments": 29883,
+            "flowP50Mm3S": 2.2460829357500844,
+            "flowP95Mm3S": 2.2460829357500844,
+            "flowMaxMm3S": 2.25
+          },
+          "Internal solid infill": {
+            "segments": 23659,
+            "flowP50Mm3S": 1.9,
+            "flowP95Mm3S": 1.9,
+            "flowMaxMm3S": 2.8
+          },
+          "Top surface": {
+            "segments": 1299,
+            "flowP50Mm3S": 1.5,
+            "flowP95Mm3S": 1.5,
+            "flowMaxMm3S": 1.57
+          },
+          "Bottom surface": {
+            "segments": 577,
+            "flowP50Mm3S": 2.3,
+            "flowP95Mm3S": 2.3,
+            "flowMaxMm3S": 2.37
+          },
+          "Bridge": {
+            "segments": 260,
+            "flowP50Mm3S": 0.1,
+            "flowP95Mm3S": 0.1,
+            "flowMaxMm3S": 0.98
+          },
+          "Internal bridge": {
+            "segments": 1873,
+            "flowP50Mm3S": 2.3,
+            "flowP95Mm3S": 2.3,
+            "flowMaxMm3S": 2.33
+          },
+          "Skirt/Brim": {
+            "segments": 17,
+            "flowP50Mm3S": 1.9,
+            "flowP95Mm3S": 1.9,
+            "flowMaxMm3S": 1.97
+          },
+          "Other/Purge": {
+            "segments": 10,
+            "flowP50Mm3S": 19.1,
+            "flowP95Mm3S": 33.6739462556656,
+            "flowMaxMm3S": 33.67
+          }
+        }
+      }
+    ],
+    "blockedContextsPreserved": [
+      {
+        "contextId": "anycubic:kobra-x:0.8:PLA",
+        "printerId": "anycubic:kobra-x",
+        "nozzleDiameterMm": 0.8,
+        "materialFamily": "PLA",
+        "blockReasons": [
+          "OEM_THERMAL_CONTRADICTION: nozzle_temperature 260C exceeds OEM nozzle_temperature_range_high 240C for PLA",
+          "OEM_THERMAL_CONTRADICTION: nozzle_temperature_initial_layer 260C exceeds OEM nozzle_temperature_range_high 240C for PLA"
+        ]
+      },
+      {
+        "contextId": "flashforge:creator-5:0.25:PLA",
+        "printerId": "flashforge:creator-5",
+        "nozzleDiameterMm": 0.25,
+        "materialFamily": "PLA",
+        "blockReasons": [
+          "UNSCALED_GENERIC_FILAMENT_FOR_FINE_NOZZLE: \"Generic PLA @Flashforge\" declares 25 mm3/s on 0.25mm nozzle without nozzle-specific OEM filament profile"
+        ]
+      },
+      {
+        "contextId": "flashforge:creator-5:0.25:PETG",
+        "printerId": "flashforge:creator-5",
+        "nozzleDiameterMm": 0.25,
+        "materialFamily": "PETG",
+        "blockReasons": [
+          "MISSING_OEM_MATERIAL_PROFILE: no explicit PETG profile for Flashforge Creator 5 0.25 nozzle"
+        ]
+      }
+    ],
+    "creator5Status": {
+      "sourceTier": "upstream_only",
+      "physicalReadiness": "unverified",
+      "physicalPrintEligible": false
+    },
+    "trustedOemMacroBinding": "Cryptographically bound to registryDigest + authoritativeContextId + SHA-256 of resolved start G-code template (verified in GcodeValidatorService Tier-3).",
+    "limitsSeparationRecorded": [
+      "advertisedLimits",
+      "oemPresetLimits",
+      "engineEffectiveLimits",
+      "calibratedLimits"
+    ]
+  }
+}

@@ -1,9 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  DriverInitConfig,
-  IBrandAdapter,
-  IPrinterDriver,
-} from '../core/printer-driver.interface';
+import type { DriverInitConfig, IBrandAdapter, IPrinterDriver } from '../core/printer-driver.interface';
 import { AnycubicKobraXDriver } from './drivers/kobra-x/kobra-x.driver';
 
 @Injectable()

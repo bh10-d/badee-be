@@ -1,0 +1,2813 @@
+{
+  "capturedAt": "2026-12-10T18:31:56.362Z",
+  "workerHealth": {
+    "online": true,
+    "engine": "orcaslicer",
+    "binaryAvailable": true,
+    "activeJobs": 0,
+    "maxConcurrency": 5,
+    "workerUrl": "http://127.0.0.1:6010"
+  },
+  "historicalInventoryNote": {
+    "jesusStlSha256": "97e926e0f88ca20d5228fa7839e39f88cb1617b8d77b8839a72927cdaa9f0a4e",
+    "gptOptV1Present": true,
+    "gptOptV1NonExactReplayFactors": [
+      "Historical GPT-OPT-V1.3mf had Z-rotation +99.88 deg from OrcaSlicer --orient 1 (upright, zero X/Y tilt); worker replay uses --orient 0 upright centered.",
+      "Worker profile-builders.mjs enforces Kobra X hardware cap default_acceleration<=6500 & filament_max_volumetric_speed<=15 (GPT-OPT-V1 used 4000 & 12 so neither was clamped) and stamps badee_target_* metadata."
+    ],
+    "sysV1_020Present": true,
+    "sysV1_016Present": true,
+    "sysV1PromptNote": "23291s / 122.79g in prompt table is historical jesus_sys_ultrafine_016 (0.16mm, 3 walls, 60mm/s outer wall); historical System V1 0.20mm baseline is 17048s / 117.12g.",
+    "anycubicOemJesusPresent": false,
+    "anycubicOemJesusNote": "No Anycubic OEM Jesus G-code (17341s / 114.37g) exists in the workspace; only Bishop OEM G-code exists."
+  },
+  "taskA_historicalReplay": {
+    "gptOptV1_historical": {
+      "label": "gpt_opt_v1_historical",
+      "sliceSucceeded": true,
+      "orcaNativeTimeSec": 20262,
+      "independentTrapezoidalTimeSec": 15411.7,
+      "naiveDFTimeSec_NOT_PHYSICAL": 12645.9,
+      "unexplainedResidualSec": 4850.3,
+      "unexplainedResidualPct": 23.94,
+      "totalExtrusionDistanceMm": 1136423.31,
+      "travelDistanceMm": 202367.89,
+      "totalMaterialGrams": 111.47,
+      "supportTotalMassGrams": 31.1,
+      "supportMassRatio": 0.279,
+      "supportMassRatioDenominator": "total_material_grams",
+      "materialByFeatureGrams": {
+        "outerWall": 17.79,
+        "innerWall": 18.91,
+        "sparseInfill": 37.07,
+        "solidInfill": 5.61,
+        "topSurface": 0.13,
+        "supportBody": 30.68,
+        "supportInterface": 0.42,
+        "brimSkirt": 0.1
+      },
+      "objectLayerCount": 1000,
+      "supportOnlyLayerCount": 432,
+      "outerWallSpeedP50MmS": 85,
+      "innerWallSpeedP50MmS": 147.5,
+      "accelCommandsMinMax": {
+        "min": 500,
+        "max": 6500,
+        "count": 7331
+      },
+      "effectiveMachineAccelXY": [
+        10000,
+        10000
+      ],
+      "effectiveMachineAccelExtruding": 6500,
+      "effectiveMachineAccelTravel": 10000,
+      "effectiveMachineJerkXYZ": [
+        20,
+        20,
+        20
+      ],
+      "retractionCycles": 6276,
+      "zHopCount": 190,
+      "zHopMaxHeightMm": 0.25,
+      "firmwareDialect": "marlin2",
+      "normalizedToolpathHash": "2e5f426ebc45bfa6e1ff0ae4b09ce213a59b64140495794c668c7a77a3e923cc"
+    },
+    "gptOptV1_workerReplay": {
+      "label": "gpt_opt_v1_worker_replay",
+      "sliceSucceeded": true,
+      "orcaNativeTimeSec": 20632,
+      "independentTrapezoidalTimeSec": 15796.3,
+      "naiveDFTimeSec_NOT_PHYSICAL": 12907.8,
+      "unexplainedResidualSec": 4835.7,
+      "unexplainedResidualPct": 23.44,
+      "totalExtrusionDistanceMm": 1152209.29,
+      "travelDistanceMm": 223643.4,
+      "totalMaterialGrams": 113.19,
+      "supportTotalMassGrams": 32.55,
+      "supportMassRatio": 0.288,
+      "supportMassRatioDenominator": "total_material_grams",
+      "materialByFeatureGrams": {
+        "outerWall": 17.79,
+        "innerWall": 18.91,
+        "sparseInfill": 37.36,
+        "solidInfill": 5.61,
+        "topSurface": 0.13,
+        "supportBody": 32.14,
+        "supportInterface": 0.41,
+        "brimSkirt": 0.09
+      },
+      "objectLayerCount": 1000,
+      "supportOnlyLayerCount": 430,
+      "outerWallSpeedP50MmS": 85,
+      "innerWallSpeedP50MmS": 147.5,
+      "accelCommandsMinMax": {
+        "min": 500,
+        "max": 6500,
+        "count": 7277
+      },
+      "effectiveMachineAccelXY": [
+        10000,
+        10000
+      ],
+      "effectiveMachineAccelExtruding": 6500,
+      "effectiveMachineAccelTravel": 10000,
+      "effectiveMachineJerkXYZ": [
+        20,
+        20,
+        20
+      ],
+      "retractionCycles": 6179,
+      "zHopCount": 183,
+      "zHopMaxHeightMm": 0.25,
+      "firmwareDialect": "marlin2",
+      "normalizedToolpathHash": "7074033bad22dcdeddd462db69dbef640baaa7f350b41582abfa5042dbc468b6"
+    },
+    "sysV1_020_historical": {
+      "label": "sys_v1_020_historical",
+      "sliceSucceeded": true,
+      "orcaNativeTimeSec": 17048,
+      "independentTrapezoidalTimeSec": 12859.9,
+      "naiveDFTimeSec_NOT_PHYSICAL": 10524.3,
+      "unexplainedResidualSec": 4188.1,
+      "unexplainedResidualPct": 24.57,
+      "totalExtrusionDistanceMm": 1212961.86,
+      "travelDistanceMm": 234264.52,
+      "totalMaterialGrams": 117.12,
+      "supportTotalMassGrams": 18.07,
+      "supportMassRatio": 0.154,
+      "supportMassRatioDenominator": "total_material_grams",
+      "materialByFeatureGrams": {
+        "outerWall": 18.22,
+        "innerWall": 19.37,
+        "sparseInfill": 55.75,
+        "solidInfill": 4.68,
+        "topSurface": 0.14,
+        "supportBody": 17.94,
+        "supportInterface": 0.14,
+        "brimSkirt": 0
+      },
+      "objectLayerCount": 1000,
+      "supportOnlyLayerCount": 0,
+      "outerWallSpeedP50MmS": 147.5,
+      "innerWallSpeedP50MmS": 147.5,
+      "accelCommandsMinMax": {
+        "min": 500,
+        "max": 10000,
+        "count": 7783
+      },
+      "effectiveMachineAccelXY": [
+        10000,
+        10000
+      ],
+      "effectiveMachineAccelExtruding": 6500,
+      "effectiveMachineAccelTravel": 10000,
+      "effectiveMachineJerkXYZ": [
+        20,
+        20,
+        20
+      ],
+      "retractionCycles": 8427,
+      "zHopCount": 0,
+      "zHopMaxHeightMm": 0,
+      "firmwareDialect": "marlin2",
+      "normalizedToolpathHash": "f56f564ade197a724a7e21c9539a4e07f636e9d145dd6890acf893e7d8abd21c"
+    },
+    "sysV1_020_workerReplay": {
+      "label": "sys_v1_020_worker_replay",
+      "sliceSucceeded": true,
+      "orcaNativeTimeSec": 17588,
+      "independentTrapezoidalTimeSec": 13527.6,
+      "naiveDFTimeSec_NOT_PHYSICAL": 10672.4,
+      "unexplainedResidualSec": 4060.4,
+      "unexplainedResidualPct": 23.09,
+      "totalExtrusionDistanceMm": 1213243.52,
+      "travelDistanceMm": 233585.33,
+      "totalMaterialGrams": 117.15,
+      "supportTotalMassGrams": 18.07,
+      "supportMassRatio": 0.154,
+      "supportMassRatioDenominator": "total_material_grams",
+      "materialByFeatureGrams": {
+        "outerWall": 18.22,
+        "innerWall": 19.37,
+        "sparseInfill": 55.75,
+        "solidInfill": 4.68,
+        "topSurface": 0.14,
+        "supportBody": 17.94,
+        "supportInterface": 0.14,
+        "brimSkirt": 0.03
+      },
+      "objectLayerCount": 1000,
+      "supportOnlyLayerCount": 0,
+      "outerWallSpeedP50MmS": 147.5,
+      "innerWallSpeedP50MmS": 147.5,
+      "accelCommandsMinMax": {
+        "min": 500,
+        "max": 10000,
+        "count": 7783
+      },
+      "effectiveMachineAccelXY": [
+        10000,
+        10000
+      ],
+      "effectiveMachineAccelExtruding": 6500,
+      "effectiveMachineAccelTravel": 10000,
+      "effectiveMachineJerkXYZ": [
+        20,
+        20,
+        20
+      ],
+      "retractionCycles": 14093,
+      "zHopCount": 0,
+      "zHopMaxHeightMm": 0,
+      "firmwareDialect": "marlin2",
+      "normalizedToolpathHash": "101cc3721353fc8cbc1ce3b7950fa77bce3f335c9288b3f4b68faf49e2ce6698"
+    },
+    "sysV1_016_historical": {
+      "label": "sys_v1_016_historical",
+      "sliceSucceeded": true,
+      "orcaNativeTimeSec": 23291,
+      "independentTrapezoidalTimeSec": 18506.3,
+      "naiveDFTimeSec_NOT_PHYSICAL": 15255.8,
+      "unexplainedResidualSec": 4784.7,
+      "unexplainedResidualPct": 20.54,
+      "totalExtrusionDistanceMm": 1356171.53,
+      "travelDistanceMm": 282723.82,
+      "totalMaterialGrams": 122.79,
+      "supportTotalMassGrams": 20.56,
+      "supportMassRatio": 0.167,
+      "supportMassRatioDenominator": "total_material_grams",
+      "materialByFeatureGrams": {
+        "outerWall": 19.62,
+        "innerWall": 42.08,
+        "sparseInfill": 32.81,
+        "solidInfill": 6.47,
+        "topSurface": 0.05,
+        "supportBody": 20.44,
+        "supportInterface": 0.12,
+        "brimSkirt": 0
+      },
+      "objectLayerCount": 1250,
+      "supportOnlyLayerCount": 0,
+      "outerWallSpeedP50MmS": 60,
+      "innerWallSpeedP50MmS": 195.47051666666667,
+      "accelCommandsMinMax": {
+        "min": 500,
+        "max": 10000,
+        "count": 8429
+      },
+      "effectiveMachineAccelXY": [
+        10000,
+        10000
+      ],
+      "effectiveMachineAccelExtruding": 6500,
+      "effectiveMachineAccelTravel": 10000,
+      "effectiveMachineJerkXYZ": [
+        20,
+        20,
+        20
+      ],
+      "retractionCycles": 17558,
+      "zHopCount": 0,
+      "zHopMaxHeightMm": 0,
+      "firmwareDialect": "marlin2",
+      "normalizedToolpathHash": "ffec1db930136a01b130ae1326501abc8ca7150e15fa115ab47725a3279ce96b"
+    },
+    "p105V2Baseline_slowFallback": {
+      "label": "p105_v2_baseline_slow_fallback",
+      "sliceSucceeded": true,
+      "orcaNativeTimeSec": 30768,
+      "independentTrapezoidalTimeSec": 18704.8,
+      "naiveDFTimeSec_NOT_PHYSICAL": 11560.7,
+      "unexplainedResidualSec": 12063.2,
+      "unexplainedResidualPct": 39.21,
+      "totalExtrusionDistanceMm": 1167837.15,
+      "travelDistanceMm": 211050.89,
+      "totalMaterialGrams": 110.7,
+      "supportTotalMassGrams": 15.65,
+      "supportMassRatio": 0.141,
+      "supportMassRatioDenominator": "total_material_grams",
+      "materialByFeatureGrams": {
+        "outerWall": 17.85,
+        "innerWall": 18.98,
+        "sparseInfill": 53.52,
+        "solidInfill": 3.53,
+        "topSurface": 0.14,
+        "supportBody": 15.52,
+        "supportInterface": 0.13,
+        "brimSkirt": 0.04
+      },
+      "objectLayerCount": 1000,
+      "supportOnlyLayerCount": 0,
+      "outerWallSpeedP50MmS": 140,
+      "innerWallSpeedP50MmS": 157.5,
+      "accelCommandsMinMax": {
+        "min": 300,
+        "max": 6500,
+        "count": 1405
+      },
+      "effectiveMachineAccelXY": [
+        1000,
+        1000
+      ],
+      "effectiveMachineAccelExtruding": 1500,
+      "effectiveMachineAccelTravel": 0,
+      "effectiveMachineJerkXYZ": [
+        10,
+        10,
+        0.2
+      ],
+      "retractionCycles": 13014,
+      "zHopCount": 0,
+      "zHopMaxHeightMm": 0,
+      "firmwareDialect": "klipper",
+      "normalizedToolpathHash": "350965ccae2e4511b53f242a72bb807f11a3300581592f9f050d28e1573608b6"
+    },
+    "p106V2Baseline_fixedKobraMachine": {
+      "label": "p106_v2_baseline_fixed_kobra_machine",
+      "sliceSucceeded": true,
+      "orcaNativeTimeSec": 18880,
+      "independentTrapezoidalTimeSec": 13532.6,
+      "naiveDFTimeSec_NOT_PHYSICAL": 10998.9,
+      "unexplainedResidualSec": 5347.4,
+      "unexplainedResidualPct": 28.32,
+      "totalExtrusionDistanceMm": 1167836.88,
+      "travelDistanceMm": 210908.61,
+      "totalMaterialGrams": 110.7,
+      "supportTotalMassGrams": 15.65,
+      "supportMassRatio": 0.141,
+      "supportMassRatioDenominator": "total_material_grams",
+      "materialByFeatureGrams": {
+        "outerWall": 17.85,
+        "innerWall": 18.98,
+        "sparseInfill": 53.52,
+        "solidInfill": 3.53,
+        "topSurface": 0.14,
+        "supportBody": 15.52,
+        "supportInterface": 0.13,
+        "brimSkirt": 0.04
+      },
+      "objectLayerCount": 1000,
+      "supportOnlyLayerCount": 0,
+      "outerWallSpeedP50MmS": 140,
+      "innerWallSpeedP50MmS": 157.5,
+      "accelCommandsMinMax": {
+        "min": 300,
+        "max": 6500,
+        "count": 7839
+      },
+      "effectiveMachineAccelXY": [
+        10000,
+        10000
+      ],
+      "effectiveMachineAccelExtruding": 6500,
+      "effectiveMachineAccelTravel": 10000,
+      "effectiveMachineJerkXYZ": [
+        20,
+        20,
+        20
+      ],
+      "retractionCycles": 14519,
+      "zHopCount": 994,
+      "zHopMaxHeightMm": 0.4,
+      "firmwareDialect": "klipper",
+      "normalizedToolpathHash": "ef84dfaa3e608775de6d8be3cc488ca7098a921b99e1eb7d3d4ab155a836f7c7"
+    }
+  },
+  "taskB_timeAttribution": {
+    "p105V2Baseline_slowFallback": {
+      "analyzerVersion": "2.1.0-time-attribution",
+      "ioMode": "file_stream_io",
+      "timeEstimates": {
+        "orcaMetadataEstimatedSec": 30768,
+        "orcaMetadataProvenance": "read_from_orca_metadata",
+        "naiveKinematicDFSec": 11560.7,
+        "naiveKinematicProvenance": "naive_kinematic_d_over_f_not_physical",
+        "trapezoidalMotionModelSec": 18704.8,
+        "trapezoidalMotionModelProvenance": "estimated_trapezoidal_motion_model",
+        "physicalPrintTimeSec": null,
+        "physicalPrintTimeProvenance": "unknown_no_physical_telemetry"
+      },
+      "unexplainedResidual": {
+        "vsOrcaMetadataSec": 12063.2,
+        "vsOrcaMetadataPct": 39.21,
+        "motionOverheadOverNaiveDFSec": 7144.1,
+        "motionOverheadRatio": 1.62,
+        "possibleResidualFactors": [
+          "G9111 firmware start macro (heating + auto-bed-leveling + purge) is opaque to pure toolpath integration",
+          "Single-pass streaming model approximates multi-segment lookahead planner queue and exact Marlin/Klipper S-curve/junction-deviation math",
+          "OrcaSlicer native estimator models Z-jerk + slope/spiral lift deceleration coupling internally"
+        ]
+      },
+      "categories": {
+        "outerWall": {
+          "category": "outerWall",
+          "naiveDFSec": 1448.3,
+          "motionModelSec": 1716.5,
+          "shareOfMotionModelPct": 9.18,
+          "distanceMm": 198768.8,
+          "segmentCount": 457042,
+          "meanCommandedSpeedMmS": 137.2,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "innerWall": {
+          "category": "innerWall",
+          "naiveDFSec": 1252.8,
+          "motionModelSec": 1633.9,
+          "shareOfMotionModelPct": 8.74,
+          "distanceMm": 195778,
+          "segmentCount": 413511,
+          "meanCommandedSpeedMmS": 157.2,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "sparseInfill": {
+          "category": "sparseInfill",
+          "naiveDFSec": 3501,
+          "motionModelSec": 5112.1,
+          "shareOfMotionModelPct": 27.33,
+          "distanceMm": 552196.5,
+          "segmentCount": 937235,
+          "meanCommandedSpeedMmS": 158.5,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "solidInfill": {
+          "category": "solidInfill",
+          "naiveDFSec": 394.6,
+          "motionModelSec": 731.2,
+          "shareOfMotionModelPct": 3.91,
+          "distanceMm": 37428.2,
+          "segmentCount": 60392,
+          "meanCommandedSpeedMmS": 97.3,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "topSurface": {
+          "category": "topSurface",
+          "naiveDFSec": 18,
+          "motionModelSec": 87.4,
+          "shareOfMotionModelPct": 0.47,
+          "distanceMm": 1431.9,
+          "segmentCount": 701,
+          "meanCommandedSpeedMmS": 96.1,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "support": {
+          "category": "support",
+          "naiveDFSec": 2205.6,
+          "motionModelSec": 2661.3,
+          "shareOfMotionModelPct": 14.23,
+          "distanceMm": 171614.2,
+          "segmentCount": 302087,
+          "meanCommandedSpeedMmS": 79.9,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "supportInterface": {
+          "category": "supportInterface",
+          "naiveDFSec": 17.7,
+          "motionModelSec": 51.7,
+          "shareOfMotionModelPct": 0.28,
+          "distanceMm": 1418.7,
+          "segmentCount": 4728,
+          "meanCommandedSpeedMmS": 80,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "bridge": {
+          "category": "bridge",
+          "naiveDFSec": 60.9,
+          "motionModelSec": 77.4,
+          "shareOfMotionModelPct": 0.41,
+          "distanceMm": 1722.8,
+          "segmentCount": 1725,
+          "meanCommandedSpeedMmS": 28,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "travel": {
+          "category": "travel",
+          "naiveDFSec": 540.7,
+          "motionModelSec": 2333.6,
+          "shareOfMotionModelPct": 12.48,
+          "distanceMm": 139811.6,
+          "segmentCount": 50926,
+          "meanCommandedSpeedMmS": 176.1,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "retraction": {
+          "category": "retraction",
+          "naiveDFSec": 966.7,
+          "motionModelSec": 1574,
+          "shareOfMotionModelPct": 8.41,
+          "distanceMm": 33834.5,
+          "segmentCount": 26026,
+          "meanCommandedSpeedMmS": 35,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "zHop": {
+          "category": "zHop",
+          "naiveDFSec": 885,
+          "motionModelSec": 2461.5,
+          "shareOfMotionModelPct": 13.16,
+          "distanceMm": 88008.4,
+          "segmentCount": 26026,
+          "meanCommandedSpeedMmS": 98.7,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "coolingDelays": {
+          "category": "coolingDelays",
+          "naiveDFSec": 92.7,
+          "motionModelSec": 15.3,
+          "shareOfMotionModelPct": 0.08,
+          "distanceMm": 0,
+          "segmentCount": 6304,
+          "meanCommandedSpeedMmS": 25.7,
+          "provenance": "inferred_cooling_slowdown_heuristic"
+        },
+        "machineStartEnd": {
+          "category": "machineStartEnd",
+          "naiveDFSec": 0,
+          "motionModelSec": 0,
+          "shareOfMotionModelPct": 0,
+          "distanceMm": 0,
+          "segmentCount": 3,
+          "meanCommandedSpeedMmS": null,
+          "provenance": "estimated_firmware_macro_overhead"
+        },
+        "otherOperations": {
+          "category": "otherOperations",
+          "naiveDFSec": 176.7,
+          "motionModelSec": 249,
+          "shareOfMotionModelPct": 1.33,
+          "distanceMm": 7478,
+          "segmentCount": 9035,
+          "meanCommandedSpeedMmS": 29.3,
+          "provenance": "estimated_trapezoidal_motion_model"
+        }
+      },
+      "effectiveKinematics": {
+        "gcodeFlavor": "klipper",
+        "machineMaxAccelX": 1000,
+        "machineMaxAccelY": 1000,
+        "machineMaxAccelZ": 500,
+        "machineMaxAccelE": 5000,
+        "machineMaxAccelExtruding": 1500,
+        "machineMaxAccelRetracting": 1500,
+        "machineMaxAccelTravel": 0,
+        "machineMaxSpeedX": 500,
+        "machineMaxSpeedY": 500,
+        "machineMaxSpeedZ": 12,
+        "machineMaxSpeedE": 120,
+        "machineMaxJerkX": 10,
+        "machineMaxJerkY": 10,
+        "machineMaxJerkZ": 0.2,
+        "defaultAcceleration": 6500,
+        "outerWallAcceleration": 5000,
+        "travelAcceleration": 10000,
+        "slowDownForLayerCooling": true,
+        "slowDownLayerTimeSec": 5,
+        "slowDownMinSpeedMmS": 10,
+        "maxVolumetricSpeedMm3S": 13,
+        "retractionLengthMm": 1.3,
+        "retractionSpeedMmS": 35,
+        "deretractionSpeedMmS": 0,
+        "zHopMm": 0.4,
+        "zHopTypes": "Slope Lift",
+        "enableArcFitting": false,
+        "independentSupportLayerHeight": true,
+        "effectiveAccelClampAppliedMmS2": 1000
+      },
+      "rootCauseSignals": [
+        {
+          "factor": "effective_machine_profile",
+          "status": "bottleneck_detected",
+          "effectiveValue": "accelXY=1000/1000, extruding=1500, travel=0, jerkXY=10/10, jerkZ=0.2",
+          "detail": "CRITICAL BOTTLENECK: Machine kinematic acceleration (1000/1000 mm/s²) is far below requested process acceleration (6500 mm/s²), causing OrcaSlicer to throttle nearly every short segment!"
+        },
+        {
+          "factor": "axis_acceleration",
+          "status": "bottleneck_detected",
+          "effectiveValue": "X=1000, Y=1000, Z=500 mm/s²",
+          "detail": "Effective XY axis acceleration ceiling = 1000 mm/s²."
+        },
+        {
+          "factor": "default_acceleration",
+          "status": "nominal",
+          "effectiveValue": "6500 mm/s²",
+          "detail": "Requested default_acceleration clamped to 1000 mm/s²."
+        },
+        {
+          "factor": "feature_acceleration",
+          "status": "nominal",
+          "effectiveValue": "outer=5000, travel=10000 mm/s²",
+          "detail": "Outer wall motion time = 1716.5s (9.18%)."
+        },
+        {
+          "factor": "jerk_junction",
+          "status": "bottleneck_detected",
+          "effectiveValue": "jerkX=10, jerkY=10, jerkZ=0.2 mm/s",
+          "detail": "Low machine jerk (XY=10, Z=0.2) forces deep decelerations at short curved polygon vertices and Z-hops."
+        },
+        {
+          "factor": "machine_max_speed",
+          "status": "nominal",
+          "effectiveValue": "XY=500/500, Z=12, E=120 mm/s",
+          "detail": "Effective XY max speed cap = 500 mm/s."
+        },
+        {
+          "factor": "volumetric_flow",
+          "status": "contributing",
+          "effectiveValue": "13 mm³/s",
+          "detail": "At 0.20mm × 0.42mm, 13 mm³/s caps linear extrusion speed near 154.8 mm/s."
+        },
+        {
+          "factor": "cooling_slowdown",
+          "status": "nominal",
+          "effectiveValue": "enabled=true, addedEst=15.3s (0.08%)",
+          "detail": "Estimated slow-down-for-layer-cooling overhead = 15.3s."
+        },
+        {
+          "factor": "min_layer_time",
+          "status": "nominal",
+          "effectiveValue": "slow_down_layer_time=5s, min_speed=10 mm/s",
+          "detail": "Applies on narrow upper tips/chimneys where layer time drops below threshold."
+        },
+        {
+          "factor": "retraction",
+          "status": "contributing",
+          "effectiveValue": "len=1.3mm, spd=35mm/s, deretract=0mm/s (26026 ops, 1574s)",
+          "detail": "Retraction/unretraction accounts for 8.41% of motion model time."
+        },
+        {
+          "factor": "travel",
+          "status": "nominal",
+          "effectiveValue": "139811.6mm (2333.6s, 12.48%)",
+          "detail": "Travel acceleration ceiling = 1000 mm/s² (raw travel_accel=0)."
+        },
+        {
+          "factor": "arc_fitting",
+          "status": "nominal",
+          "effectiveValue": "enable_arc_fitting=false, arcCmdsInGcode=false",
+          "detail": "Arc fitting affects G-code size and segment density; minor impact on native time unless firmware buffer starves."
+        },
+        {
+          "factor": "support_adaptive_layers",
+          "status": "nominal",
+          "effectiveValue": "independent_support_layer_height=true, supportOnlyLayers=0",
+          "detail": "Support + interface accounts for 2713s."
+        },
+        {
+          "factor": "orca_native_estimator",
+          "status": "contributing",
+          "effectiveValue": "orca=30768s vs motionModel=18704.8s (residual=39.21%)",
+          "detail": "OrcaSlicer native estimator integrates exact machine_max_acceleration_* and jerk limits directly."
+        },
+        {
+          "factor": "firmware_dialect",
+          "status": "nominal",
+          "effectiveValue": "flavor=klipper, M204_S=true, M204_PT=false, SET_VELOCITY_LIMIT=true",
+          "detail": "Verified empirically via controlled ablation whether flavor alone alters OrcaSlicer time estimation."
+        },
+        {
+          "factor": "post_processing",
+          "status": "nominal",
+          "effectiveValue": "G9111=true",
+          "detail": "Post-processing metadata stamping / PA translation (SET_PRESSURE_ADVANCE -> M900 K) does not alter OrcaSlicer pre-computed time metadata."
+        }
+      ]
+    },
+    "p106V2Baseline_fixedKobraMachine": {
+      "analyzerVersion": "2.1.0-time-attribution",
+      "ioMode": "file_stream_io",
+      "timeEstimates": {
+        "orcaMetadataEstimatedSec": 18880,
+        "orcaMetadataProvenance": "read_from_orca_metadata",
+        "naiveKinematicDFSec": 10998.9,
+        "naiveKinematicProvenance": "naive_kinematic_d_over_f_not_physical",
+        "trapezoidalMotionModelSec": 13532.6,
+        "trapezoidalMotionModelProvenance": "estimated_trapezoidal_motion_model",
+        "physicalPrintTimeSec": null,
+        "physicalPrintTimeProvenance": "unknown_no_physical_telemetry"
+      },
+      "unexplainedResidual": {
+        "vsOrcaMetadataSec": 5347.4,
+        "vsOrcaMetadataPct": 28.32,
+        "motionOverheadOverNaiveDFSec": 2533.7,
+        "motionOverheadRatio": 1.23,
+        "possibleResidualFactors": [
+          "G9111 firmware start macro (heating + auto-bed-leveling + purge) is opaque to pure toolpath integration",
+          "Single-pass streaming model approximates multi-segment lookahead planner queue and exact Marlin/Klipper S-curve/junction-deviation math",
+          "OrcaSlicer native estimator models Z-jerk + slope/spiral lift deceleration coupling internally"
+        ]
+      },
+      "categories": {
+        "outerWall": {
+          "category": "outerWall",
+          "naiveDFSec": 1448.9,
+          "motionModelSec": 1632.4,
+          "shareOfMotionModelPct": 12.06,
+          "distanceMm": 198768.8,
+          "segmentCount": 457042,
+          "meanCommandedSpeedMmS": 137.2,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "innerWall": {
+          "category": "innerWall",
+          "naiveDFSec": 1253.7,
+          "motionModelSec": 1478.7,
+          "shareOfMotionModelPct": 10.93,
+          "distanceMm": 195778,
+          "segmentCount": 413511,
+          "meanCommandedSpeedMmS": 157.2,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "sparseInfill": {
+          "category": "sparseInfill",
+          "naiveDFSec": 3502.3,
+          "motionModelSec": 4290.5,
+          "shareOfMotionModelPct": 31.71,
+          "distanceMm": 552196.5,
+          "segmentCount": 937235,
+          "meanCommandedSpeedMmS": 158.5,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "solidInfill": {
+          "category": "solidInfill",
+          "naiveDFSec": 300.4,
+          "motionModelSec": 426.8,
+          "shareOfMotionModelPct": 3.15,
+          "distanceMm": 37428.2,
+          "segmentCount": 60392,
+          "meanCommandedSpeedMmS": 130.5,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "topSurface": {
+          "category": "topSurface",
+          "naiveDFSec": 17.9,
+          "motionModelSec": 87.2,
+          "shareOfMotionModelPct": 0.64,
+          "distanceMm": 1431.9,
+          "segmentCount": 701,
+          "meanCommandedSpeedMmS": 96.1,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "support": {
+          "category": "support",
+          "naiveDFSec": 1505.3,
+          "motionModelSec": 1699.5,
+          "shareOfMotionModelPct": 12.56,
+          "distanceMm": 171614.2,
+          "segmentCount": 302087,
+          "meanCommandedSpeedMmS": 119.4,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "supportInterface": {
+          "category": "supportInterface",
+          "naiveDFSec": 17.7,
+          "motionModelSec": 28.9,
+          "shareOfMotionModelPct": 0.21,
+          "distanceMm": 1418.4,
+          "segmentCount": 4729,
+          "meanCommandedSpeedMmS": 80,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "bridge": {
+          "category": "bridge",
+          "naiveDFSec": 60.9,
+          "motionModelSec": 69,
+          "shareOfMotionModelPct": 0.51,
+          "distanceMm": 1722.8,
+          "segmentCount": 1725,
+          "meanCommandedSpeedMmS": 28,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "travel": {
+          "category": "travel",
+          "naiveDFSec": 623.6,
+          "motionModelSec": 1135.7,
+          "shareOfMotionModelPct": 8.39,
+          "distanceMm": 153495.6,
+          "segmentCount": 81212,
+          "meanCommandedSpeedMmS": 168,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "retraction": {
+          "category": "retraction",
+          "naiveDFSec": 997.2,
+          "motionModelSec": 1143.2,
+          "shareOfMotionModelPct": 8.45,
+          "distanceMm": 31720,
+          "segmentCount": 29211,
+          "meanCommandedSpeedMmS": 32.5,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "zHop": {
+          "category": "zHop",
+          "naiveDFSec": 996.4,
+          "motionModelSec": 1293.1,
+          "shareOfMotionModelPct": 9.56,
+          "distanceMm": 87655.8,
+          "segmentCount": 29368,
+          "meanCommandedSpeedMmS": 87.1,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "coolingDelays": {
+          "category": "coolingDelays",
+          "naiveDFSec": 98,
+          "motionModelSec": 36.3,
+          "shareOfMotionModelPct": 0.27,
+          "distanceMm": 0,
+          "segmentCount": 7214,
+          "meanCommandedSpeedMmS": 25.9,
+          "provenance": "inferred_cooling_slowdown_heuristic"
+        },
+        "machineStartEnd": {
+          "category": "machineStartEnd",
+          "naiveDFSec": 0,
+          "motionModelSec": 0,
+          "shareOfMotionModelPct": 0,
+          "distanceMm": 0,
+          "segmentCount": 2,
+          "meanCommandedSpeedMmS": null,
+          "provenance": "estimated_firmware_macro_overhead"
+        },
+        "otherOperations": {
+          "category": "otherOperations",
+          "naiveDFSec": 176.7,
+          "motionModelSec": 211.2,
+          "shareOfMotionModelPct": 1.56,
+          "distanceMm": 7478,
+          "segmentCount": 9035,
+          "meanCommandedSpeedMmS": 29.3,
+          "provenance": "estimated_trapezoidal_motion_model"
+        }
+      },
+      "effectiveKinematics": {
+        "gcodeFlavor": "klipper",
+        "machineMaxAccelX": 10000,
+        "machineMaxAccelY": 10000,
+        "machineMaxAccelZ": 1000,
+        "machineMaxAccelE": 6500,
+        "machineMaxAccelExtruding": 6500,
+        "machineMaxAccelRetracting": 6500,
+        "machineMaxAccelTravel": 10000,
+        "machineMaxSpeedX": 450,
+        "machineMaxSpeedY": 450,
+        "machineMaxSpeedZ": 12,
+        "machineMaxSpeedE": 250,
+        "machineMaxJerkX": 20,
+        "machineMaxJerkY": 20,
+        "machineMaxJerkZ": 20,
+        "defaultAcceleration": 6500,
+        "outerWallAcceleration": 4000,
+        "travelAcceleration": 8000,
+        "slowDownForLayerCooling": true,
+        "slowDownLayerTimeSec": 5,
+        "slowDownMinSpeedMmS": 10,
+        "maxVolumetricSpeedMm3S": 13,
+        "retractionLengthMm": 1.3,
+        "retractionSpeedMmS": 35,
+        "deretractionSpeedMmS": 30,
+        "zHopMm": 0.4,
+        "zHopTypes": "Slope Lift",
+        "enableArcFitting": false,
+        "independentSupportLayerHeight": true,
+        "effectiveAccelClampAppliedMmS2": 6500
+      },
+      "rootCauseSignals": [
+        {
+          "factor": "effective_machine_profile",
+          "status": "nominal",
+          "effectiveValue": "accelXY=10000/10000, extruding=6500, travel=10000, jerkXY=20/20, jerkZ=20",
+          "detail": "Machine profile kinematics align with process acceleration targets."
+        },
+        {
+          "factor": "axis_acceleration",
+          "status": "nominal",
+          "effectiveValue": "X=10000, Y=10000, Z=1000 mm/s²",
+          "detail": "Effective XY axis acceleration ceiling = 10000 mm/s²."
+        },
+        {
+          "factor": "default_acceleration",
+          "status": "nominal",
+          "effectiveValue": "6500 mm/s²",
+          "detail": "Requested default_acceleration clamped to 6500 mm/s²."
+        },
+        {
+          "factor": "feature_acceleration",
+          "status": "nominal",
+          "effectiveValue": "outer=4000, travel=8000 mm/s²",
+          "detail": "Outer wall motion time = 1632.4s (12.06%)."
+        },
+        {
+          "factor": "jerk_junction",
+          "status": "nominal",
+          "effectiveValue": "jerkX=20, jerkY=20, jerkZ=20 mm/s",
+          "detail": "Corner junction velocity limits are nominal for modern high-speed kinematics."
+        },
+        {
+          "factor": "machine_max_speed",
+          "status": "nominal",
+          "effectiveValue": "XY=450/450, Z=12, E=250 mm/s",
+          "detail": "Effective XY max speed cap = 450 mm/s."
+        },
+        {
+          "factor": "volumetric_flow",
+          "status": "contributing",
+          "effectiveValue": "13 mm³/s",
+          "detail": "At 0.20mm × 0.42mm, 13 mm³/s caps linear extrusion speed near 154.8 mm/s."
+        },
+        {
+          "factor": "cooling_slowdown",
+          "status": "nominal",
+          "effectiveValue": "enabled=true, addedEst=36.3s (0.27%)",
+          "detail": "Estimated slow-down-for-layer-cooling overhead = 36.3s."
+        },
+        {
+          "factor": "min_layer_time",
+          "status": "nominal",
+          "effectiveValue": "slow_down_layer_time=5s, min_speed=10 mm/s",
+          "detail": "Applies on narrow upper tips/chimneys where layer time drops below threshold."
+        },
+        {
+          "factor": "retraction",
+          "status": "contributing",
+          "effectiveValue": "len=1.3mm, spd=35mm/s, deretract=30mm/s (29211 ops, 1143.2s)",
+          "detail": "Retraction/unretraction accounts for 8.45% of motion model time."
+        },
+        {
+          "factor": "travel",
+          "status": "nominal",
+          "effectiveValue": "153495.6mm (1135.7s, 8.39%)",
+          "detail": "Travel acceleration ceiling = 10000 mm/s² (raw travel_accel=10000)."
+        },
+        {
+          "factor": "arc_fitting",
+          "status": "nominal",
+          "effectiveValue": "enable_arc_fitting=false, arcCmdsInGcode=false",
+          "detail": "Arc fitting affects G-code size and segment density; minor impact on native time unless firmware buffer starves."
+        },
+        {
+          "factor": "support_adaptive_layers",
+          "status": "nominal",
+          "effectiveValue": "independent_support_layer_height=true, supportOnlyLayers=0",
+          "detail": "Support + interface accounts for 1728.4s."
+        },
+        {
+          "factor": "orca_native_estimator",
+          "status": "contributing",
+          "effectiveValue": "orca=18880s vs motionModel=13532.6s (residual=28.32%)",
+          "detail": "OrcaSlicer native estimator integrates exact machine_max_acceleration_* and jerk limits directly."
+        },
+        {
+          "factor": "firmware_dialect",
+          "status": "nominal",
+          "effectiveValue": "flavor=klipper, M204_S=false, M204_PT=false, SET_VELOCITY_LIMIT=true",
+          "detail": "Verified empirically via controlled ablation whether flavor alone alters OrcaSlicer time estimation."
+        },
+        {
+          "factor": "post_processing",
+          "status": "nominal",
+          "effectiveValue": "G9111=true",
+          "detail": "Post-processing metadata stamping / PA translation (SET_PRESSURE_ADVANCE -> M900 K) does not alter OrcaSlicer pre-computed time metadata."
+        }
+      ]
+    },
+    "gptOptV1_historical": {
+      "analyzerVersion": "2.1.0-time-attribution",
+      "ioMode": "file_stream_io",
+      "timeEstimates": {
+        "orcaMetadataEstimatedSec": 20262,
+        "orcaMetadataProvenance": "read_from_orca_metadata",
+        "naiveKinematicDFSec": 12645.9,
+        "naiveKinematicProvenance": "naive_kinematic_d_over_f_not_physical",
+        "trapezoidalMotionModelSec": 15411.7,
+        "trapezoidalMotionModelProvenance": "estimated_trapezoidal_motion_model",
+        "physicalPrintTimeSec": null,
+        "physicalPrintTimeProvenance": "unknown_no_physical_telemetry"
+      },
+      "unexplainedResidual": {
+        "vsOrcaMetadataSec": 4850.3,
+        "vsOrcaMetadataPct": 23.94,
+        "motionOverheadOverNaiveDFSec": 2765.8,
+        "motionOverheadRatio": 1.22,
+        "possibleResidualFactors": [
+          "G9111 firmware start macro (heating + auto-bed-leveling + purge) is opaque to pure toolpath integration",
+          "Single-pass streaming model approximates multi-segment lookahead planner queue and exact Marlin/Klipper S-curve/junction-deviation math",
+          "OrcaSlicer native estimator models Z-jerk + slope/spiral lift deceleration coupling internally"
+        ]
+      },
+      "categories": {
+        "outerWall": {
+          "category": "outerWall",
+          "naiveDFSec": 2407.8,
+          "motionModelSec": 2762.4,
+          "shareOfMotionModelPct": 17.92,
+          "distanceMm": 198105.9,
+          "segmentCount": 314865,
+          "meanCommandedSpeedMmS": 81,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "innerWall": {
+          "category": "innerWall",
+          "naiveDFSec": 1540.2,
+          "motionModelSec": 1812.6,
+          "shareOfMotionModelPct": 11.76,
+          "distanceMm": 194702.6,
+          "segmentCount": 313298,
+          "meanCommandedSpeedMmS": 131.1,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "sparseInfill": {
+          "category": "sparseInfill",
+          "naiveDFSec": 2937.9,
+          "motionModelSec": 3433.5,
+          "shareOfMotionModelPct": 22.28,
+          "distanceMm": 382520.8,
+          "segmentCount": 548324,
+          "meanCommandedSpeedMmS": 135,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "solidInfill": {
+          "category": "solidInfill",
+          "naiveDFSec": 591.6,
+          "motionModelSec": 831.6,
+          "shareOfMotionModelPct": 5.4,
+          "distanceMm": 59187.2,
+          "segmentCount": 91923,
+          "meanCommandedSpeedMmS": 118,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "topSurface": {
+          "category": "topSurface",
+          "naiveDFSec": 24.7,
+          "motionModelSec": 52.9,
+          "shareOfMotionModelPct": 0.34,
+          "distanceMm": 1325.8,
+          "segmentCount": 742,
+          "meanCommandedSpeedMmS": 62.1,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "support": {
+          "category": "support",
+          "naiveDFSec": 3072.9,
+          "motionModelSec": 3575.2,
+          "shareOfMotionModelPct": 23.2,
+          "distanceMm": 288186.5,
+          "segmentCount": 1560119,
+          "meanCommandedSpeedMmS": 96.8,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "supportInterface": {
+          "category": "supportInterface",
+          "naiveDFSec": 97.7,
+          "motionModelSec": 122.4,
+          "shareOfMotionModelPct": 0.79,
+          "distanceMm": 4379.2,
+          "segmentCount": 14249,
+          "meanCommandedSpeedMmS": 44.8,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "bridge": {
+          "category": "bridge",
+          "naiveDFSec": 56.2,
+          "motionModelSec": 77.4,
+          "shareOfMotionModelPct": 0.5,
+          "distanceMm": 1779.6,
+          "segmentCount": 1778,
+          "meanCommandedSpeedMmS": 31.1,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "travel": {
+          "category": "travel",
+          "naiveDFSec": 862.4,
+          "motionModelSec": 1618.1,
+          "shareOfMotionModelPct": 10.5,
+          "distanceMm": 193025.8,
+          "segmentCount": 109425,
+          "meanCommandedSpeedMmS": 126.7,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "retraction": {
+          "category": "retraction",
+          "naiveDFSec": 263.5,
+          "motionModelSec": 333.2,
+          "shareOfMotionModelPct": 2.16,
+          "distanceMm": 8156,
+          "segmentCount": 14295,
+          "meanCommandedSpeedMmS": 32.2,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "zHop": {
+          "category": "zHop",
+          "naiveDFSec": 284.2,
+          "motionModelSec": 495.1,
+          "shareOfMotionModelPct": 3.21,
+          "distanceMm": 25555.2,
+          "segmentCount": 16004,
+          "meanCommandedSpeedMmS": 89.8,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "coolingDelays": {
+          "category": "coolingDelays",
+          "naiveDFSec": 339.8,
+          "motionModelSec": 116.5,
+          "shareOfMotionModelPct": 0.76,
+          "distanceMm": 0,
+          "segmentCount": 22139,
+          "meanCommandedSpeedMmS": 33.8,
+          "provenance": "inferred_cooling_slowdown_heuristic"
+        },
+        "machineStartEnd": {
+          "category": "machineStartEnd",
+          "naiveDFSec": 0,
+          "motionModelSec": 0,
+          "shareOfMotionModelPct": 0,
+          "distanceMm": 0,
+          "segmentCount": 2,
+          "meanCommandedSpeedMmS": null,
+          "provenance": "estimated_firmware_macro_overhead"
+        },
+        "otherOperations": {
+          "category": "otherOperations",
+          "naiveDFSec": 167,
+          "motionModelSec": 180.8,
+          "shareOfMotionModelPct": 1.17,
+          "distanceMm": 6235.8,
+          "segmentCount": 2958,
+          "meanCommandedSpeedMmS": 26.7,
+          "provenance": "estimated_trapezoidal_motion_model"
+        }
+      },
+      "effectiveKinematics": {
+        "gcodeFlavor": "marlin2",
+        "machineMaxAccelX": 10000,
+        "machineMaxAccelY": 10000,
+        "machineMaxAccelZ": 1000,
+        "machineMaxAccelE": 6500,
+        "machineMaxAccelExtruding": 6500,
+        "machineMaxAccelRetracting": 6500,
+        "machineMaxAccelTravel": 10000,
+        "machineMaxSpeedX": 450,
+        "machineMaxSpeedY": 450,
+        "machineMaxSpeedZ": 12,
+        "machineMaxSpeedE": 250,
+        "machineMaxJerkX": 20,
+        "machineMaxJerkY": 20,
+        "machineMaxJerkZ": 20,
+        "defaultAcceleration": 4000,
+        "outerWallAcceleration": 1500,
+        "travelAcceleration": 4000,
+        "slowDownForLayerCooling": true,
+        "slowDownLayerTimeSec": 10,
+        "slowDownMinSpeedMmS": 15,
+        "maxVolumetricSpeedMm3S": 12,
+        "retractionLengthMm": 0.8,
+        "retractionSpeedMmS": 35,
+        "deretractionSpeedMmS": 30,
+        "zHopMm": 0.2,
+        "zHopTypes": "Slope Lift",
+        "enableArcFitting": false,
+        "independentSupportLayerHeight": true,
+        "effectiveAccelClampAppliedMmS2": 6500
+      },
+      "rootCauseSignals": [
+        {
+          "factor": "effective_machine_profile",
+          "status": "nominal",
+          "effectiveValue": "accelXY=10000/10000, extruding=6500, travel=10000, jerkXY=20/20, jerkZ=20",
+          "detail": "Machine profile kinematics align with process acceleration targets."
+        },
+        {
+          "factor": "axis_acceleration",
+          "status": "nominal",
+          "effectiveValue": "X=10000, Y=10000, Z=1000 mm/s²",
+          "detail": "Effective XY axis acceleration ceiling = 10000 mm/s²."
+        },
+        {
+          "factor": "default_acceleration",
+          "status": "nominal",
+          "effectiveValue": "4000 mm/s²",
+          "detail": "Requested default_acceleration clamped to 4000 mm/s²."
+        },
+        {
+          "factor": "feature_acceleration",
+          "status": "contributing",
+          "effectiveValue": "outer=1500, travel=4000 mm/s²",
+          "detail": "Outer wall motion time = 2762.4s (17.92%)."
+        },
+        {
+          "factor": "jerk_junction",
+          "status": "nominal",
+          "effectiveValue": "jerkX=20, jerkY=20, jerkZ=20 mm/s",
+          "detail": "Corner junction velocity limits are nominal for modern high-speed kinematics."
+        },
+        {
+          "factor": "machine_max_speed",
+          "status": "nominal",
+          "effectiveValue": "XY=450/450, Z=12, E=250 mm/s",
+          "detail": "Effective XY max speed cap = 450 mm/s."
+        },
+        {
+          "factor": "volumetric_flow",
+          "status": "contributing",
+          "effectiveValue": "12 mm³/s",
+          "detail": "At 0.20mm × 0.42mm, 12 mm³/s caps linear extrusion speed near 142.9 mm/s."
+        },
+        {
+          "factor": "cooling_slowdown",
+          "status": "nominal",
+          "effectiveValue": "enabled=true, addedEst=116.5s (0.76%)",
+          "detail": "Estimated slow-down-for-layer-cooling overhead = 116.5s."
+        },
+        {
+          "factor": "min_layer_time",
+          "status": "contributing",
+          "effectiveValue": "slow_down_layer_time=10s, min_speed=15 mm/s",
+          "detail": "Applies on narrow upper tips/chimneys where layer time drops below threshold."
+        },
+        {
+          "factor": "retraction",
+          "status": "nominal",
+          "effectiveValue": "len=0.8mm, spd=35mm/s, deretract=30mm/s (14295 ops, 333.2s)",
+          "detail": "Retraction/unretraction accounts for 2.16% of motion model time."
+        },
+        {
+          "factor": "travel",
+          "status": "nominal",
+          "effectiveValue": "193025.8mm (1618.1s, 10.5%)",
+          "detail": "Travel acceleration ceiling = 10000 mm/s² (raw travel_accel=10000)."
+        },
+        {
+          "factor": "arc_fitting",
+          "status": "nominal",
+          "effectiveValue": "enable_arc_fitting=false, arcCmdsInGcode=false",
+          "detail": "Arc fitting affects G-code size and segment density; minor impact on native time unless firmware buffer starves."
+        },
+        {
+          "factor": "support_adaptive_layers",
+          "status": "contributing",
+          "effectiveValue": "independent_support_layer_height=true, supportOnlyLayers=432",
+          "detail": "Support + interface accounts for 3697.6s."
+        },
+        {
+          "factor": "orca_native_estimator",
+          "status": "nominal",
+          "effectiveValue": "orca=20262s vs motionModel=15411.7s (residual=23.94%)",
+          "detail": "OrcaSlicer native estimator integrates exact machine_max_acceleration_* and jerk limits directly."
+        },
+        {
+          "factor": "firmware_dialect",
+          "status": "nominal",
+          "effectiveValue": "flavor=marlin2, M204_S=false, M204_PT=true, SET_VELOCITY_LIMIT=false",
+          "detail": "Verified empirically via controlled ablation whether flavor alone alters OrcaSlicer time estimation."
+        },
+        {
+          "factor": "post_processing",
+          "status": "nominal",
+          "effectiveValue": "G9111=true",
+          "detail": "Post-processing metadata stamping / PA translation (SET_PRESSURE_ADVANCE -> M900 K) does not alter OrcaSlicer pre-computed time metadata."
+        }
+      ]
+    },
+    "sysV1_020_historical": {
+      "analyzerVersion": "2.1.0-time-attribution",
+      "ioMode": "file_stream_io",
+      "timeEstimates": {
+        "orcaMetadataEstimatedSec": 17048,
+        "orcaMetadataProvenance": "read_from_orca_metadata",
+        "naiveKinematicDFSec": 10524.3,
+        "naiveKinematicProvenance": "naive_kinematic_d_over_f_not_physical",
+        "trapezoidalMotionModelSec": 12859.9,
+        "trapezoidalMotionModelProvenance": "estimated_trapezoidal_motion_model",
+        "physicalPrintTimeSec": null,
+        "physicalPrintTimeProvenance": "unknown_no_physical_telemetry"
+      },
+      "unexplainedResidual": {
+        "vsOrcaMetadataSec": 4188.1,
+        "vsOrcaMetadataPct": 24.57,
+        "motionOverheadOverNaiveDFSec": 2335.6,
+        "motionOverheadRatio": 1.22,
+        "possibleResidualFactors": [
+          "G9111 firmware start macro (heating + auto-bed-leveling + purge) is opaque to pure toolpath integration",
+          "Single-pass streaming model approximates multi-segment lookahead planner queue and exact Marlin/Klipper S-curve/junction-deviation math"
+        ]
+      },
+      "categories": {
+        "outerWall": {
+          "category": "outerWall",
+          "naiveDFSec": 1410.7,
+          "motionModelSec": 1638.8,
+          "shareOfMotionModelPct": 12.74,
+          "distanceMm": 198785.8,
+          "segmentCount": 420878,
+          "meanCommandedSpeedMmS": 146.3,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "innerWall": {
+          "category": "innerWall",
+          "naiveDFSec": 1410.6,
+          "motionModelSec": 1681.7,
+          "shareOfMotionModelPct": 13.08,
+          "distanceMm": 195739.4,
+          "segmentCount": 381114,
+          "meanCommandedSpeedMmS": 142.4,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "sparseInfill": {
+          "category": "sparseInfill",
+          "naiveDFSec": 3986.6,
+          "motionModelSec": 4781.2,
+          "shareOfMotionModelPct": 37.18,
+          "distanceMm": 563532.2,
+          "segmentCount": 146524,
+          "meanCommandedSpeedMmS": 142.8,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "solidInfill": {
+          "category": "solidInfill",
+          "naiveDFSec": 465.8,
+          "motionModelSec": 632.8,
+          "shareOfMotionModelPct": 4.92,
+          "distanceMm": 48306.2,
+          "segmentCount": 80139,
+          "meanCommandedSpeedMmS": 130.2,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "topSurface": {
+          "category": "topSurface",
+          "naiveDFSec": 14.2,
+          "motionModelSec": 48.6,
+          "shareOfMotionModelPct": 0.38,
+          "distanceMm": 1489,
+          "segmentCount": 759,
+          "meanCommandedSpeedMmS": 150.9,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "support": {
+          "category": "support",
+          "naiveDFSec": 1448.9,
+          "motionModelSec": 1658.1,
+          "shareOfMotionModelPct": 12.89,
+          "distanceMm": 195123.2,
+          "segmentCount": 317482,
+          "meanCommandedSpeedMmS": 139.1,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "supportInterface": {
+          "category": "supportInterface",
+          "naiveDFSec": 19.2,
+          "motionModelSec": 30.7,
+          "shareOfMotionModelPct": 0.24,
+          "distanceMm": 1481.9,
+          "segmentCount": 4882,
+          "meanCommandedSpeedMmS": 78.5,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "bridge": {
+          "category": "bridge",
+          "naiveDFSec": 30.4,
+          "motionModelSec": 54.9,
+          "shareOfMotionModelPct": 0.43,
+          "distanceMm": 1535.8,
+          "segmentCount": 1448,
+          "meanCommandedSpeedMmS": 52.1,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "travel": {
+          "category": "travel",
+          "naiveDFSec": 789.5,
+          "motionModelSec": 1336.7,
+          "shareOfMotionModelPct": 10.39,
+          "distanceMm": 222354.4,
+          "segmentCount": 60624,
+          "meanCommandedSpeedMmS": 206,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "retraction": {
+          "category": "retraction",
+          "naiveDFSec": 542.7,
+          "motionModelSec": 639.9,
+          "shareOfMotionModelPct": 4.98,
+          "distanceMm": 18945,
+          "segmentCount": 16852,
+          "meanCommandedSpeedMmS": 37.5,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "zHop": {
+          "category": "zHop",
+          "naiveDFSec": 90.9,
+          "motionModelSec": 115.6,
+          "shareOfMotionModelPct": 0.9,
+          "distanceMm": 26913,
+          "segmentCount": 1002,
+          "meanCommandedSpeedMmS": 292.5,
+          "provenance": "estimated_trapezoidal_motion_model"
+        },
+        "coolingDelays": {
+          "category": "coolingDelays",
+          "naiveDFSec": 246,
+          "motionModelSec": 122.4,
+          "shareOfMotionModelPct": 0.95,
+          "distanceMm": 0,
+          "segmentCount": 10154,
+          "meanCommandedSpeedMmS": 36.5,
+          "provenance": "inferred_cooling_slowdown_heuristic"
+        },
+        "machineStartEnd": {
+          "category": "machineStartEnd",
+          "naiveDFSec": 0,
+          "motionModelSec": 0,
+          "shareOfMotionModelPct": 0,
+          "distanceMm": 0,
+          "segmentCount": 2,
+          "meanCommandedSpeedMmS": null,
+          "provenance": "estimated_firmware_macro_overhead"
+        },
+        "otherOperations": {
+          "category": "otherOperations",
+          "naiveDFSec": 68.9,
+          "motionModelSec": 118.4,
+          "shareOfMotionModelPct": 0.92,
+          "distanceMm": 6968.2,
+          "segmentCount": 8412,
+          "meanCommandedSpeedMmS": 145.3,
+          "provenance": "estimated_trapezoidal_motion_model"
+        }
+      },
+      "effectiveKinematics": {
+        "gcodeFlavor": "marlin2",
+        "machineMaxAccelX": 10000,
+        "machineMaxAccelY": 10000,
+        "machineMaxAccelZ": 1000,
+        "machineMaxAccelE": 6500,
+        "machineMaxAccelExtruding": 6500,
+        "machineMaxAccelRetracting": 6500,
+        "machineMaxAccelTravel": 10000,
+        "machineMaxSpeedX": 450,
+        "machineMaxSpeedY": 450,
+        "machineMaxSpeedZ": 12,
+        "machineMaxSpeedE": 250,
+        "machineMaxJerkX": 20,
+        "machineMaxJerkY": 20,
+        "machineMaxJerkZ": 20,
+        "defaultAcceleration": 6500,
+        "outerWallAcceleration": 2000,
+        "travelAcceleration": 10000,
+        "slowDownForLayerCooling": true,
+        "slowDownLayerTimeSec": 10,
+        "slowDownMinSpeedMmS": 15,
+        "maxVolumetricSpeedMm3S": 13,
+        "retractionLengthMm": 1.3,
+        "retractionSpeedMmS": 45,
+        "deretractionSpeedMmS": 30,
+        "zHopMm": 0,
+        "zHopTypes": "Spiral Lift",
+        "enableArcFitting": false,
+        "independentSupportLayerHeight": true,
+        "effectiveAccelClampAppliedMmS2": 6500
+      },
+      "rootCauseSignals": [
+        {
+          "factor": "effective_machine_profile",
+          "status": "nominal",
+          "effectiveValue": "accelXY=10000/10000, extruding=6500, travel=10000, jerkXY=20/20, jerkZ=20",
+          "detail": "Machine profile kinematics align with process acceleration targets."
+        },
+        {
+          "factor": "axis_acceleration",
+          "status": "nominal",
+          "effectiveValue": "X=10000, Y=10000, Z=1000 mm/s²",
+          "detail": "Effective XY axis acceleration ceiling = 10000 mm/s²."
+        },
+        {
+          "factor": "default_acceleration",
+          "status": "nominal",
+          "effectiveValue": "6500 mm/s²",
+          "detail": "Requested default_acceleration clamped to 6500 mm/s²."
+        },
+        {
+          "factor": "feature_acceleration",
+          "status": "nominal",
+          "effectiveValue": "outer=2000, travel=10000 mm/s²",
+          "detail": "Outer wall motion time = 1638.8s (12.74%)."
+        },
+        {
+          "factor": "jerk_junction",
+          "status": "nominal",
+          "effectiveValue": "jerkX=20, jerkY=20, jerkZ=20 mm/s",
+          "detail": "Corner junction velocity limits are nominal for modern high-speed kinematics."
+        },
+        {
+          "factor": "machine_max_speed",
+          "status": "nominal",
+          "effectiveValue": "XY=450/450, Z=12, E=250 mm/s",
+          "detail": "Effective XY max speed cap = 450 mm/s."
+        },
+        {
+          "factor": "volumetric_flow",
+          "status": "contributing",
+          "effectiveValue": "13 mm³/s",
+          "detail": "At 0.20mm × 0.42mm, 13 mm³/s caps linear extrusion speed near 154.8 mm/s."
+        },
+        {
+          "factor": "cooling_slowdown",
+          "status": "nominal",
+          "effectiveValue": "enabled=true, addedEst=122.4s (0.95%)",
+          "detail": "Estimated slow-down-for-layer-cooling overhead = 122.4s."
+        },
+        {
+          "factor": "min_layer_time",
+          "status": "contributing",
+          "effectiveValue": "slow_down_layer_time=10s, min_speed=15 mm/s",
+          "detail": "Applies on narrow upper tips/chimneys where layer time drops below threshold."
+        },
+        {
+          "factor": "retraction",
+          "status": "nominal",
+          "effectiveValue": "len=1.3mm, spd=45mm/s, deretract=30mm/s (16852 ops, 639.9s)",
+          "detail": "Retraction/unretraction accounts for 4.98% of motion model time."
+        },
+        {
+          "factor": "travel",
+          "status": "nominal",
+          "effectiveValue": "222354.4mm (1336.7s, 10.39%)",
+          "detail": "Travel acceleration ceiling = 10000 mm/s² (raw travel_accel=10000)."
+        },
+        {
+          "factor": "arc_fitting",
+          "status": "nominal",
+          "effectiveValue": "enable_arc_fitting=false, arcCmdsInGcode=false",
+          "detail": "Arc fitting affects G-code size and segment density; minor impact on native time unless firmware buffer starves."
+        },
+        {
+          "factor": "support_adaptive_layers",
+          "status": "nominal",
+          "effectiveValue": "independent_support_layer_height=true, supportOnlyLayers=0",
+          "detail": "Support + interface accounts for 1688.8s."
+        },
+        {
+          "factor": "orca_native_estimator",
+          "status": "nominal",
+          "effectiveValue": "orca=17048s vs motionModel=12859.9s (residual=24.57%)",
+          "detail": "OrcaSlicer native estimator integrates exact machine_max_acceleration_* and jerk limits directly."
+        },
+        {
+          "factor": "firmware_dialect",
+          "status": "nominal",
+          "effectiveValue": "flavor=marlin2, M204_S=false, M204_PT=true, SET_VELOCITY_LIMIT=false",
+          "detail": "Verified empirically via controlled ablation whether flavor alone alters OrcaSlicer time estimation."
+        },
+        {
+          "factor": "post_processing",
+          "status": "nominal",
+          "effectiveValue": "G9111=true",
+          "detail": "Post-processing metadata stamping / PA translation (SET_PRESSURE_ADVANCE -> M900 K) does not alter OrcaSlicer pre-computed time metadata."
+        }
+      ]
+    }
+  },
+  "taskC_controlledAblation": {
+    "jesusBase": {
+      "id": "jesus_v2_base_kobra_full",
+      "orcaTimeSec": 18880,
+      "motionModelTimeSec": 13532.6,
+      "totalMaterialGrams": 110.7,
+      "supportTotalMassGrams": 15.65,
+      "supportMassRatio": 0.141,
+      "objectLayers": 1000,
+      "supportOnlyLayers": 0,
+      "qualityIndex": 70,
+      "reliabilityIndex": 68
+    },
+    "jesusAblations": [
+      {
+        "id": "abl_01_machine_fallback_1000",
+        "group": "1_machine_profile",
+        "description": "Revert ONLY machine kinematics to Orca fallback (accelXY=1000, extruding=1500, travel=0, jerkXY=10, jerkZ=0.2)",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 41278,
+        "deltaTimeSec": 22398,
+        "deltaTimePct": 118.6,
+        "motionModelTimeSec": 18329.7,
+        "totalMaterialGrams": 110.7,
+        "deltaMaterialGrams": 0,
+        "supportTotalMassGrams": 15.65,
+        "supportMassRatio": 0.141,
+        "objectLayers": 1000,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 70,
+        "deltaQuality": 0,
+        "reliabilityIndex": 68,
+        "deltaReliability": 0,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "abl_02_cooling_min_layer_10s",
+        "group": "2_cooling",
+        "description": "Increase slow_down_layer_time 5s->10s, slow_down_min_speed 10->15",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 19128,
+        "deltaTimeSec": 248,
+        "deltaTimePct": 1.3,
+        "motionModelTimeSec": 14199.2,
+        "totalMaterialGrams": 110.7,
+        "deltaMaterialGrams": 0,
+        "supportTotalMassGrams": 15.65,
+        "supportMassRatio": 0.141,
+        "objectLayers": 1000,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 70,
+        "deltaQuality": 0,
+        "reliabilityIndex": 76,
+        "deltaReliability": 8,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "abl_03_volumetric_flow_15",
+        "group": "3_max_volumetric_flow",
+        "description": "Raise filament_max_volumetric_speed 13->15 mm3/s (Kobra X safe cap)",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 19258,
+        "deltaTimeSec": 378,
+        "deltaTimePct": 2,
+        "motionModelTimeSec": 12925.8,
+        "totalMaterialGrams": 110.7,
+        "deltaMaterialGrams": 0,
+        "supportTotalMassGrams": 15.65,
+        "supportMassRatio": 0.141,
+        "objectLayers": 1000,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 70,
+        "deltaQuality": 0,
+        "reliabilityIndex": 66,
+        "deltaReliability": -2,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "abl_04_speed_faster",
+        "group": "4_speed",
+        "description": "Faster safe speeds (outer 180, inner 260, infill 280, solid 220, top 160, support 150)",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 18898,
+        "deltaTimeSec": 18,
+        "deltaTimePct": 0.1,
+        "motionModelTimeSec": 12969.1,
+        "totalMaterialGrams": 110.7,
+        "deltaMaterialGrams": 0,
+        "supportTotalMassGrams": 15.65,
+        "supportMassRatio": 0.141,
+        "objectLayers": 1000,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 71,
+        "deltaQuality": 1,
+        "reliabilityIndex": 68,
+        "deltaReliability": 0,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "abl_05_accel_conservative_2500",
+        "group": "5_acceleration",
+        "description": "Lower outer_wall_acceleration 4000->2000, default 6500->4000, travel 8000->5000",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 22452,
+        "deltaTimeSec": 3572,
+        "deltaTimePct": 18.9,
+        "motionModelTimeSec": 14074.6,
+        "totalMaterialGrams": 110.7,
+        "deltaMaterialGrams": 0,
+        "supportTotalMassGrams": 15.65,
+        "supportMassRatio": 0.141,
+        "objectLayers": 1000,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 71,
+        "deltaQuality": 1,
+        "reliabilityIndex": 68,
+        "deltaReliability": 0,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "abl_06_retraction_fast_08mm",
+        "group": "6_retraction",
+        "description": "Direct-drive shorter/faster retraction (0.8mm, 45mm/s retract/deretract, min travel 1.5mm)",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 18196,
+        "deltaTimeSec": -684,
+        "deltaTimePct": -3.6,
+        "motionModelTimeSec": 12872.6,
+        "totalMaterialGrams": 110.7,
+        "deltaMaterialGrams": 0,
+        "supportTotalMassGrams": 15.65,
+        "supportMassRatio": 0.141,
+        "objectLayers": 1000,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 70,
+        "deltaQuality": 0,
+        "reliabilityIndex": 68,
+        "deltaReliability": 0,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "abl_07_zhop_disabled",
+        "group": "7_zhop",
+        "description": "Disable Z-hop (z_hop=0 vs 0.4mm)",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 18118,
+        "deltaTimeSec": -762,
+        "deltaTimePct": -4,
+        "motionModelTimeSec": 12842.5,
+        "totalMaterialGrams": 110.7,
+        "deltaMaterialGrams": 0,
+        "supportTotalMassGrams": 15.65,
+        "supportMassRatio": 0.141,
+        "objectLayers": 1000,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 70,
+        "deltaQuality": 0,
+        "reliabilityIndex": 65,
+        "deltaReliability": -3,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "abl_08_wall_infill_10pct_grid_combo",
+        "group": "8_wall_infill",
+        "description": "Decorative infill 10% grid + infill_combination=true",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 13655,
+        "deltaTimeSec": -5225,
+        "deltaTimePct": -27.7,
+        "motionModelTimeSec": 10989.7,
+        "totalMaterialGrams": 91.1,
+        "deltaMaterialGrams": -19.6,
+        "supportTotalMassGrams": 15.65,
+        "supportMassRatio": 0.172,
+        "objectLayers": 1000,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 70,
+        "deltaQuality": 0,
+        "reliabilityIndex": 68,
+        "deltaReliability": 0,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "abl_09_support_normal_snug",
+        "group": "9_support",
+        "description": "Normal Snug support (support_type=normal(auto), support_style=snug, threshold=35)",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 19755,
+        "deltaTimeSec": 875,
+        "deltaTimePct": 4.6,
+        "motionModelTimeSec": 13894.4,
+        "totalMaterialGrams": 112.45,
+        "deltaMaterialGrams": 1.75,
+        "supportTotalMassGrams": 17.4,
+        "supportMassRatio": 0.155,
+        "objectLayers": 1000,
+        "supportOnlyLayers": 275,
+        "qualityIndex": 70,
+        "deltaQuality": 0,
+        "reliabilityIndex": 66,
+        "deltaReliability": -2,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "abl_10_firmware_marlin2",
+        "group": "10_firmware_flavor",
+        "description": "Switch ONLY gcode_flavor klipper->marlin2",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 18793,
+        "deltaTimeSec": -87,
+        "deltaTimePct": -0.5,
+        "motionModelTimeSec": 13608.4,
+        "totalMaterialGrams": 110.7,
+        "deltaMaterialGrams": 0,
+        "supportTotalMassGrams": 15.65,
+        "supportMassRatio": 0.141,
+        "objectLayers": 1000,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 70,
+        "deltaQuality": 0,
+        "reliabilityIndex": 68,
+        "deltaReliability": 0,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "abl_11_local_fine_z_normal_effective",
+        "group": "11_local_refinement",
+        "description": "Task D LIVE PROOF: Normal Snug + .3mf local Z-band [145..200mm -> 0.12mm] (base 0.20mm)",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 21644,
+        "deltaTimeSec": 2764,
+        "deltaTimePct": 14.6,
+        "motionModelTimeSec": 14825.1,
+        "totalMaterialGrams": 110.19,
+        "deltaMaterialGrams": -0.51,
+        "supportTotalMassGrams": 14.85,
+        "supportMassRatio": 0.135,
+        "objectLayers": 1183,
+        "supportOnlyLayers": 561,
+        "qualityIndex": 70,
+        "deltaQuality": 0,
+        "reliabilityIndex": 66,
+        "deltaReliability": -2,
+        "localFineZVerification": {
+          "requested": true,
+          "supportedByEngine": true,
+          "effective": true,
+          "status": "effective",
+          "baseLayerHeightRequestedMm": 0.2,
+          "bandsChecked": [
+            {
+              "minZMm": 145,
+              "maxZMm": 200,
+              "requestedLocalLayerHeightMm": 0.12,
+              "observedInBandHeightsMm": [
+                0.12
+              ],
+              "observedOutsideBandHeightsMm": [
+                0.2
+              ],
+              "inBandMatchesRequested": true,
+              "outsideBandPreservesBase": true,
+              "noGlobalLeakage": true,
+              "monotonicTransitions": true
+            }
+          ],
+          "supportCompatibility": {
+            "supportEnabled": true,
+            "supportType": "normal(auto)",
+            "compatible": true,
+            "reason": "Supported with support_type=\"normal(auto)\" via Metadata/layer_config_ranges.xml (1-based object id)."
+          },
+          "failureReasons": []
+        },
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "abl_11b_local_fine_z_tree_unsupported",
+        "group": "11_local_refinement_unsupported",
+        "description": "Task D Negative Proof: Tree support + local Z-band -> explicit UNSUPPORTED status",
+        "sliceSucceeded": false,
+        "sliceFailureReason": "UNSUPPORTED: ORCA_UNSUPPORTED_VARIABLE_LAYER_WITH_TREE_SUPPORT: OrcaSlicer 2.3.0 rejects variable layer height ranges when support_type=\"tree(auto)\" (Organic/Tree supports). Switch to normal(auto)+snug or exclude candidate from search space.",
+        "orcaTimeSec": null,
+        "deltaTimeSec": null,
+        "deltaTimePct": null,
+        "motionModelTimeSec": null,
+        "totalMaterialGrams": null,
+        "deltaMaterialGrams": null,
+        "supportTotalMassGrams": null,
+        "supportMassRatio": null,
+        "objectLayers": null,
+        "supportOnlyLayers": null,
+        "qualityIndex": null,
+        "deltaQuality": null,
+        "reliabilityIndex": null,
+        "deltaReliability": null,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "combo_jesus_balanced_fast_safe",
+        "group": "physics_grounded_combination",
+        "description": "Physics-grounded combo: Kobra X machine + fast inner/infill (240/260) + crisp outer (110, acc 2500) + 12% gyroid + z_hop 0.2 + brim 5mm",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 16852,
+        "deltaTimeSec": -2028,
+        "deltaTimePct": -10.7,
+        "motionModelTimeSec": 12037.8,
+        "totalMaterialGrams": 101.37,
+        "deltaMaterialGrams": -9.33,
+        "supportTotalMassGrams": 15.65,
+        "supportMassRatio": 0.154,
+        "objectLayers": 1000,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 70,
+        "deltaQuality": 0,
+        "reliabilityIndex": 70,
+        "deltaReliability": 2,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      }
+    ],
+    "jesusV2FixedStrategies": [
+      {
+        "id": "jesus_v2_fixed_adaptive_balanced",
+        "group": "context_aware_advisor",
+        "description": "jesus_v2_fixed_adaptive_balanced",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 22741,
+        "deltaTimeSec": 3861,
+        "deltaTimePct": 20.5,
+        "motionModelTimeSec": 14579,
+        "totalMaterialGrams": 110.94,
+        "deltaMaterialGrams": 0.24,
+        "supportTotalMassGrams": 15.65,
+        "supportMassRatio": 0.141,
+        "objectLayers": 1000,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 71,
+        "deltaQuality": 1,
+        "reliabilityIndex": 75,
+        "deltaReliability": 7,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "jesus_v2_fixed_quality_surface_focused",
+        "group": "quality",
+        "description": "jesus_v2_fixed_quality_surface_focused",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 34599,
+        "deltaTimeSec": 15719,
+        "deltaTimePct": 83.3,
+        "motionModelTimeSec": 21222.8,
+        "totalMaterialGrams": 109.93,
+        "deltaMaterialGrams": -0.77,
+        "supportTotalMassGrams": 14.26,
+        "supportMassRatio": 0.13,
+        "objectLayers": 1666,
+        "supportOnlyLayers": 912,
+        "qualityIndex": 72,
+        "deltaQuality": 2,
+        "reliabilityIndex": 69,
+        "deltaReliability": 1,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "jesus_v2_fixed_efficiency_fast_material",
+        "group": "efficiency",
+        "description": "jesus_v2_fixed_efficiency_fast_material",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 17421,
+        "deltaTimeSec": -1459,
+        "deltaTimePct": -7.7,
+        "motionModelTimeSec": 12482,
+        "totalMaterialGrams": 108.87,
+        "deltaMaterialGrams": -1.83,
+        "supportTotalMassGrams": 13.44,
+        "supportMassRatio": 0.123,
+        "objectLayers": 769,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 67,
+        "deltaQuality": -3,
+        "reliabilityIndex": 78,
+        "deltaReliability": 10,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "jesus_v2_fixed_reliability_conservative",
+        "group": "reliability",
+        "description": "jesus_v2_fixed_reliability_conservative",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 24167,
+        "deltaTimeSec": 5287,
+        "deltaTimePct": 28,
+        "motionModelTimeSec": 15465.4,
+        "totalMaterialGrams": 111.09,
+        "deltaMaterialGrams": 0.39,
+        "supportTotalMassGrams": 15.65,
+        "supportMassRatio": 0.141,
+        "objectLayers": 1000,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 71,
+        "deltaQuality": 1,
+        "reliabilityIndex": 78,
+        "deltaReliability": 10,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      }
+    ],
+    "mechBase": {
+      "id": "mech_v2_base_kobra_full",
+      "orcaTimeSec": 4890,
+      "motionModelTimeSec": 4303.3,
+      "totalMaterialGrams": 29.35,
+      "supportTotalMassGrams": 5.26,
+      "supportMassRatio": 0.179,
+      "objectLayers": 190,
+      "supportOnlyLayers": 0,
+      "qualityIndex": 70,
+      "reliabilityIndex": 83
+    },
+    "mechAblations": [
+      {
+        "id": "mech_abl_01_machine_fallback_1000",
+        "group": "1_machine_profile",
+        "description": "Revert ONLY machine kinematics to Orca fallback (accelXY=1000)",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 8661,
+        "deltaTimeSec": 3771,
+        "deltaTimePct": 77.1,
+        "motionModelTimeSec": 5897.7,
+        "totalMaterialGrams": 29.35,
+        "deltaMaterialGrams": 0,
+        "supportTotalMassGrams": 5.26,
+        "supportMassRatio": 0.179,
+        "objectLayers": 190,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 70,
+        "deltaQuality": 0,
+        "reliabilityIndex": 83,
+        "deltaReliability": 0,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "mech_abl_02_speed_fast",
+        "group": "4_speed",
+        "description": "Faster speeds (outer 180, inner 260, infill 280)",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 4849,
+        "deltaTimeSec": -41,
+        "deltaTimePct": -0.8,
+        "motionModelTimeSec": 4262.7,
+        "totalMaterialGrams": 29.35,
+        "deltaMaterialGrams": 0,
+        "supportTotalMassGrams": 5.26,
+        "supportMassRatio": 0.179,
+        "objectLayers": 190,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 70,
+        "deltaQuality": 0,
+        "reliabilityIndex": 83,
+        "deltaReliability": 0,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "mech_abl_03_accel_2000",
+        "group": "5_acceleration",
+        "description": "Conservative accel (default 3500, outer 2000)",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 5475,
+        "deltaTimeSec": 585,
+        "deltaTimePct": 12,
+        "motionModelTimeSec": 4514.7,
+        "totalMaterialGrams": 29.35,
+        "deltaMaterialGrams": 0,
+        "supportTotalMassGrams": 5.26,
+        "supportMassRatio": 0.179,
+        "objectLayers": 190,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 70,
+        "deltaQuality": 0,
+        "reliabilityIndex": 83,
+        "deltaReliability": 0,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "mech_abl_04_zhop_0",
+        "group": "7_zhop",
+        "description": "Disable Z-hop (z_hop=0)",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 4685,
+        "deltaTimeSec": -205,
+        "deltaTimePct": -4.2,
+        "motionModelTimeSec": 4118.3,
+        "totalMaterialGrams": 29.35,
+        "deltaMaterialGrams": 0,
+        "supportTotalMassGrams": 5.26,
+        "supportMassRatio": 0.179,
+        "objectLayers": 190,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 70,
+        "deltaQuality": 0,
+        "reliabilityIndex": 83,
+        "deltaReliability": 0,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "mech_abl_05_wall4_infill25",
+        "group": "8_wall_infill",
+        "description": "High-strength 4 walls + 25% infill + precise_outer_wall",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 6025,
+        "deltaTimeSec": 1135,
+        "deltaTimePct": 23.2,
+        "motionModelTimeSec": 5029.2,
+        "totalMaterialGrams": 38.19,
+        "deltaMaterialGrams": 8.84,
+        "supportTotalMassGrams": 5.26,
+        "supportMassRatio": 0.138,
+        "objectLayers": 190,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 71,
+        "deltaQuality": 1,
+        "reliabilityIndex": 88,
+        "deltaReliability": 5,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "mech_abl_06_support_normal_snug",
+        "group": "9_support",
+        "description": "Normal Snug support",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 3750,
+        "deltaTimeSec": -1140,
+        "deltaTimePct": -23.3,
+        "motionModelTimeSec": 3511.2,
+        "totalMaterialGrams": 31.21,
+        "deltaMaterialGrams": 1.86,
+        "supportTotalMassGrams": 7.12,
+        "supportMassRatio": 0.228,
+        "objectLayers": 190,
+        "supportOnlyLayers": 74,
+        "qualityIndex": 71,
+        "deltaQuality": 1,
+        "reliabilityIndex": 81,
+        "deltaReliability": -2,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "mech_abl_07_firmware_marlin2",
+        "group": "10_firmware_flavor",
+        "description": "Switch ONLY gcode_flavor klipper->marlin2",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 4867,
+        "deltaTimeSec": -23,
+        "deltaTimePct": -0.5,
+        "motionModelTimeSec": 4340.1,
+        "totalMaterialGrams": 29.35,
+        "deltaMaterialGrams": 0,
+        "supportTotalMassGrams": 5.26,
+        "supportMassRatio": 0.179,
+        "objectLayers": 190,
+        "supportOnlyLayers": 0,
+        "qualityIndex": 70,
+        "deltaQuality": 0,
+        "reliabilityIndex": 83,
+        "deltaReliability": 0,
+        "localFineZVerification": null,
+        "physicalQcStatus": "UNKNOWN"
+      },
+      {
+        "id": "mech_abl_08_local_fine_z_shelf_010",
+        "group": "11_local_refinement",
+        "description": "Task D LIVE PROOF: Normal Snug + .3mf local Z-band [26..38mm -> 0.10mm] (base 0.20mm)",
+        "sliceSucceeded": true,
+        "sliceFailureReason": null,
+        "orcaTimeSec": 4377,
+        "deltaTimeSec": -513,
+        "deltaTimePct": -10.5,
+        "motionModelTimeSec": 3945.9,
+        "totalMaterialGrams": 30.72,
+        "deltaMaterialGrams": 1.37,
+        "supportTotalMassGrams": 7.12,
+        "supportMassRatio": 0.232,
+        "objectLayers": 250,
+        "supportOnlyLayers": 74,
+        "qualityIndex": 70,
+        "deltaQuality": 0,
+        "reliabilityIndex": 81,
+        "deltaReliability": -2,
+        "localFineZVerification": {
+          "requested": true,
+          "supportedByEngine": true,
+          "effective": true,
+          "status": "effective",
+          "baseLayerHeightRequestedMm": 0.2,
+          "bandsChecked": [
+            {
+              "minZMm": 26,
+              "maxZMm": 38,
+              "requestedLocalLayerHeightMm": 0.1,
+              "observedInBandHeightsMm": [
+                0.1
+              ],
+              "observedOutsideBandHeightsMm": [
+                0.2
+              ],
+              "inBandMatchesRequested": true,
+              "outsideBandPreservesBase": true,
+              "noGlobalLeakage": true,
+              "monotonicTransitions": true
+            }
+          ],
+          "supportCompatibility": {
+            "supportEnabled": true,
+            "supportType": "normal(auto)",
+            "compatible": true,
+            "reason": "Supported with support_type=\"normal(auto)\" via Metadata/layer_config_ranges.xml (1-based object id)."
+          },
+          "failureReasons": []
+        },
+        "physicalQcStatus": "UNKNOWN"
+      }
+    ]
+  },
+  "taskD_localFineZProof": {
+    "jesusNormalSnugFineZ": {
+      "requested": true,
+      "supportedByEngine": true,
+      "effective": true,
+      "status": "effective",
+      "baseLayerHeightRequestedMm": 0.2,
+      "bandsChecked": [
+        {
+          "minZMm": 145,
+          "maxZMm": 200,
+          "requestedLocalLayerHeightMm": 0.12,
+          "observedInBandHeightsMm": [
+            0.12
+          ],
+          "observedOutsideBandHeightsMm": [
+            0.2
+          ],
+          "inBandMatchesRequested": true,
+          "outsideBandPreservesBase": true,
+          "noGlobalLeakage": true,
+          "monotonicTransitions": true
+        }
+      ],
+      "supportCompatibility": {
+        "supportEnabled": true,
+        "supportType": "normal(auto)",
+        "compatible": true,
+        "reason": "Supported with support_type=\"normal(auto)\" via Metadata/layer_config_ranges.xml (1-based object id)."
+      },
+      "failureReasons": []
+    },
+    "jesusTreeUnsupported": "UNSUPPORTED: ORCA_UNSUPPORTED_VARIABLE_LAYER_WITH_TREE_SUPPORT: OrcaSlicer 2.3.0 rejects variable layer height ranges when support_type=\"tree(auto)\" (Organic/Tree supports). Switch to normal(auto)+snug or exclude candidate from search space.",
+    "mechNormalSnugFineZ": {
+      "requested": true,
+      "supportedByEngine": true,
+      "effective": true,
+      "status": "effective",
+      "baseLayerHeightRequestedMm": 0.2,
+      "bandsChecked": [
+        {
+          "minZMm": 26,
+          "maxZMm": 38,
+          "requestedLocalLayerHeightMm": 0.1,
+          "observedInBandHeightsMm": [
+            0.1
+          ],
+          "observedOutsideBandHeightsMm": [
+            0.2
+          ],
+          "inBandMatchesRequested": true,
+          "outsideBandPreservesBase": true,
+          "noGlobalLeakage": true,
+          "monotonicTransitions": true
+        }
+      ],
+      "supportCompatibility": {
+        "supportEnabled": true,
+        "supportType": "normal(auto)",
+        "compatible": true,
+        "reason": "Supported with support_type=\"normal(auto)\" via Metadata/layer_config_ranges.xml (1-based object id)."
+      },
+      "failureReasons": []
+    }
+  },
+  "taskE_communityHypothesis": {
+    "generatedCount": 1,
+    "skippedEntriesCount": 12,
+    "skippedSample": [
+      {
+        "knowledgeId": "cmxb7cfmj0004lxx42uhs7hdm",
+        "title": "[Chữa xệ gầm, Cầu nối tách sợi & Support PLA tháo nhẹ] Hạ nhiệt 210°C + Xoay mặt đón gió, Bridge 1.5/10 mm/s, Support PLA khe 0.16 mm & In nghiêng 45°",
+        "permission": "advisory_only",
+        "reasons": [
+          "Draft/unverified status (\"unverified\") requires review before hypothesis or proposal generation."
+        ]
+      },
+      {
+        "knowledgeId": "cmx9gimlh000dlxz0urhd520t",
+        "title": "[Support Gỡ Sạch Không Sẹo & In Tượng Nhỏ (Miniature)] Top Z, Interface 3 lớp & PLA↔PETG",
+        "permission": "advisory_only",
+        "reasons": [
+          "Draft/unverified status (\"unverified\") requires review before hypothesis or proposal generation."
+        ]
+      },
+      {
+        "knowledgeId": "cmxaroqjd0004lx0g23jhjp2u",
+        "title": "[Tối ưu Support] Hiệu chuẩn góc Threshold, Top Z, First Layer Gap, Mẹo khối neo nâng Z & Lỗ ốc Counterbore",
+        "permission": "advisory_only",
+        "reasons": [
+          "Draft/unverified status (\"unverified\") requires review before hypothesis or proposal generation."
+        ]
+      },
+      {
+        "knowledgeId": "cmxaroqkz0007lx0gycnojmg4",
+        "title": "[Chống kéo tơ & Tắc vòi PLA] 3 thông số cắt tơ chuẩn, 5 lỗi sửa nhanh 1 dòng & Phòng nghẹt nhiệt PLA (Heat Creep) trên máy buồng kín",
+        "permission": "advisory_only",
+        "reasons": [
+          "Draft/unverified status (\"unverified\") requires review before hypothesis or proposal generation."
+        ]
+      },
+      {
+        "knowledgeId": "cmxaroqhy0002lx0go2omvhuu",
+        "title": "[In chữ & Chi tiết nhỏ] Chữ nổi/chìm sắc nét không mất nét (Arachne + Giới hạn 0.4 mm) & Bảng tên lộ ruột 3D Honeycomb",
+        "permission": "advisory_only",
+        "reasons": [
+          "Draft/unverified status (\"unverified\") requires review before hypothesis or proposal generation."
+        ]
+      },
+      {
+        "knowledgeId": "cmxc0r06v0001lxcw0iabg77n",
+        "title": "[Anycubic Kobra X & ACE Gen 2] Hồ sơ phần cứng đa màu (4–19 màu), Mẹo tăng xả chống lem màu & In ghép cứng–dẻo PLA + TPU 68D (Beam Interlocking)",
+        "permission": "advisory_only",
+        "reasons": [
+          "Draft/unverified status (\"unverified\") requires review before hypothesis or proposal generation."
+        ]
+      },
+      {
+        "knowledgeId": "cmxaroqik0003lx0g5rxyisye",
+        "title": "[Hiệu chuẩn chính xác] Bộ 6 bài test hiệu chuẩn Slicer: Nhiệt độ, Flow (Coarse/Fine/Đáy/Đỉnh), Bridge Flow, PA Pattern & Ma trận Ironing",
+        "permission": "advisory_only",
+        "reasons": [
+          "Draft/unverified status (\"unverified\") requires review before hypothesis or proposal generation."
+        ]
+      },
+      {
+        "knowledgeId": "cmx9gimky000alxz0wzsxstx3",
+        "title": "[Chẩn đoán 3DBenchy 5 điểm & Xử lý Kéo Tơ / Nhựa Ẩm] Quy trình soi lỗi trước khi chỉnh setting",
+        "permission": "advisory_only",
+        "reasons": [
+          "Draft/unverified status (\"unverified\") requires review before hypothesis or proposal generation."
+        ]
+      },
+      {
+        "knowledgeId": "cmxc0r08a0003lxcwtzkq503m",
+        "title": "[Nhựa Bambu PLA Lite, PLA Pure & JAMG HE] Thông số chính thức PLA Lite (1.4 g/cm³ · 16 mm³/s), PLA Pure an toàn thực phẩm (EN 71-3) & JAMG HE Hi-Speed PETG",
+        "permission": "advisory_only",
+        "reasons": [
+          "Draft/unverified status (\"unverified\") requires review before hypothesis or proposal generation."
+        ]
+      },
+      {
+        "knowledgeId": "cmxaroqjw0005lx0girf1vafk",
+        "title": "[Đa màu AMS / ACE] Support cách ly PLA–PETG (Top Z = 0 mm) & 4 cách giảm nhựa thải (By Object, No Sparse Layers, Đổi thứ tự màu)",
+        "permission": "advisory_only",
+        "reasons": [
+          "Draft/unverified status (\"unverified\") requires review before hypothesis or proposal generation."
+        ]
+      }
+    ],
+    "creatorOverhang25Result": {
+      "id": "taskE_hypothesis_creator_overhang_25",
+      "group": "knowledge_hypothesis",
+      "description": "Creator overhang_3_4_speed=25mm/s",
+      "sliceSucceeded": true,
+      "sliceFailureReason": null,
+      "orcaTimeSec": 18891,
+      "deltaTimeSec": 11,
+      "deltaTimePct": 0.1,
+      "motionModelTimeSec": 13543.6,
+      "totalMaterialGrams": 110.7,
+      "deltaMaterialGrams": 0,
+      "supportTotalMassGrams": 15.65,
+      "supportMassRatio": 0.141,
+      "objectLayers": 1000,
+      "supportOnlyLayers": 0,
+      "qualityIndex": 70,
+      "deltaQuality": 0,
+      "reliabilityIndex": 68,
+      "deltaReliability": 0,
+      "localFineZVerification": null,
+      "physicalQcStatus": "UNKNOWN"
+    }
+  },
+  "taskF_candidateReadinessAndPareto": {
+    "totalCandidatesSubmitted": 20,
+    "countsByLifecycleStatus": {
+      "requested": 0,
+      "resolved": 0,
+      "effective": 18,
+      "no_op": 1,
+      "duplicate": 0,
+      "unsupported": 1,
+      "safety_rejected": 0,
+      "slice_failure": 0
+    },
+    "validUniqueEffectiveCount": 18,
+    "excludedDuplicateCount": 0,
+    "excludedNoOpCount": 1,
+    "excludedUnsupportedCount": 1,
+    "paretoFrontierCandidateIds": [
+      "jesus_v2_fixed_quality_surface_focused",
+      "jesus_v2_fixed_efficiency_fast_material",
+      "jesus_v2_fixed_reliability_conservative",
+      "abl_02_cooling_min_layer_10s",
+      "abl_08_wall_infill_10pct_grid_combo",
+      "abl_11_local_fine_z_normal_effective",
+      "combo_jesus_balanced_fast_safe"
+    ],
+    "allPhysicalQcUnknownWarning": true,
+    "perCandidateLifecycle": [
+      {
+        "candidateId": "jesus_v2_base_kobra_full",
+        "archetype": "baseline_replay",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 2,
+        "dominatedByCandidateIds": [
+          "abl_06_retraction_fast_08mm",
+          "abl_08_wall_infill_10pct_grid_combo",
+          "abl_10_firmware_marlin2",
+          "combo_jesus_balanced_fast_safe"
+        ],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "jesus_v2_fixed_adaptive_balanced",
+        "archetype": "context_aware_advisor",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 2,
+        "dominatedByCandidateIds": [
+          "abl_02_cooling_min_layer_10s"
+        ],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "jesus_v2_fixed_quality_surface_focused",
+        "archetype": "quality",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 1,
+        "dominatedByCandidateIds": [],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "jesus_v2_fixed_efficiency_fast_material",
+        "archetype": "efficiency",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 1,
+        "dominatedByCandidateIds": [],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "jesus_v2_fixed_reliability_conservative",
+        "archetype": "reliability",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 1,
+        "dominatedByCandidateIds": [],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "taskE_hypothesis_creator_overhang_25",
+        "archetype": "knowledge_hypothesis",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 2,
+        "dominatedByCandidateIds": [
+          "abl_06_retraction_fast_08mm",
+          "abl_08_wall_infill_10pct_grid_combo",
+          "abl_10_firmware_marlin2",
+          "combo_jesus_balanced_fast_safe"
+        ],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "abl_01_machine_fallback_1000",
+        "archetype": "controlled_ablation",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 2,
+        "dominatedByCandidateIds": [
+          "jesus_v2_base_kobra_full",
+          "jesus_v2_fixed_adaptive_balanced",
+          "jesus_v2_fixed_quality_surface_focused",
+          "jesus_v2_fixed_reliability_conservative",
+          "taskE_hypothesis_creator_overhang_25",
+          "abl_02_cooling_min_layer_10s",
+          "abl_04_speed_faster",
+          "abl_05_accel_conservative_2500",
+          "abl_06_retraction_fast_08mm",
+          "abl_08_wall_infill_10pct_grid_combo",
+          "abl_10_firmware_marlin2",
+          "combo_jesus_balanced_fast_safe"
+        ],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "abl_02_cooling_min_layer_10s",
+        "archetype": "controlled_ablation",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 1,
+        "dominatedByCandidateIds": [],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "abl_03_volumetric_flow_15",
+        "archetype": "controlled_ablation",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 2,
+        "dominatedByCandidateIds": [
+          "jesus_v2_base_kobra_full",
+          "taskE_hypothesis_creator_overhang_25",
+          "abl_02_cooling_min_layer_10s",
+          "abl_04_speed_faster",
+          "abl_06_retraction_fast_08mm",
+          "abl_07_zhop_disabled",
+          "abl_08_wall_infill_10pct_grid_combo",
+          "abl_10_firmware_marlin2",
+          "combo_jesus_balanced_fast_safe"
+        ],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "abl_04_speed_faster",
+        "archetype": "controlled_ablation",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 2,
+        "dominatedByCandidateIds": [
+          "abl_06_retraction_fast_08mm",
+          "abl_08_wall_infill_10pct_grid_combo",
+          "abl_10_firmware_marlin2",
+          "combo_jesus_balanced_fast_safe"
+        ],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "abl_05_accel_conservative_2500",
+        "archetype": "controlled_ablation",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 2,
+        "dominatedByCandidateIds": [
+          "jesus_v2_base_kobra_full",
+          "taskE_hypothesis_creator_overhang_25",
+          "abl_02_cooling_min_layer_10s",
+          "abl_04_speed_faster",
+          "abl_06_retraction_fast_08mm",
+          "abl_08_wall_infill_10pct_grid_combo",
+          "abl_10_firmware_marlin2",
+          "combo_jesus_balanced_fast_safe"
+        ],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "abl_06_retraction_fast_08mm",
+        "archetype": "controlled_ablation",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 2,
+        "dominatedByCandidateIds": [
+          "abl_08_wall_infill_10pct_grid_combo",
+          "combo_jesus_balanced_fast_safe"
+        ],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "abl_07_zhop_disabled",
+        "archetype": "controlled_ablation",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 2,
+        "dominatedByCandidateIds": [
+          "abl_08_wall_infill_10pct_grid_combo",
+          "combo_jesus_balanced_fast_safe"
+        ],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "abl_08_wall_infill_10pct_grid_combo",
+        "archetype": "controlled_ablation",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 1,
+        "dominatedByCandidateIds": [],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "abl_09_support_normal_snug",
+        "archetype": "controlled_ablation",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 2,
+        "dominatedByCandidateIds": [
+          "jesus_v2_base_kobra_full",
+          "taskE_hypothesis_creator_overhang_25",
+          "abl_02_cooling_min_layer_10s",
+          "abl_03_volumetric_flow_15",
+          "abl_04_speed_faster",
+          "abl_06_retraction_fast_08mm",
+          "abl_07_zhop_disabled",
+          "abl_08_wall_infill_10pct_grid_combo",
+          "abl_10_firmware_marlin2",
+          "combo_jesus_balanced_fast_safe"
+        ],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "abl_10_firmware_marlin2",
+        "archetype": "controlled_ablation",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 2,
+        "dominatedByCandidateIds": [
+          "abl_06_retraction_fast_08mm",
+          "abl_08_wall_infill_10pct_grid_combo",
+          "combo_jesus_balanced_fast_safe"
+        ],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "abl_11_local_fine_z_normal_effective",
+        "archetype": "local_refinement",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 1,
+        "dominatedByCandidateIds": [],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "abl_11b_local_fine_z_tree_unsupported",
+        "archetype": "local_refinement",
+        "lifecycleStatus": "unsupported",
+        "countsAsUniqueExperiment": false,
+        "paretoRank": null,
+        "dominatedByCandidateIds": [],
+        "reason": "UNSUPPORTED: ORCA_UNSUPPORTED_VARIABLE_LAYER_WITH_TREE_SUPPORT: OrcaSlicer 2.3.0 rejects variable layer height ranges when support_type=\"tree(auto)\" (Organic/Tree supports). Switch to normal(auto)+snug or exclude candidate from search space."
+      },
+      {
+        "candidateId": "combo_jesus_balanced_fast_safe",
+        "archetype": "efficiency",
+        "lifecycleStatus": "effective",
+        "countsAsUniqueExperiment": true,
+        "paretoRank": 1,
+        "dominatedByCandidateIds": [],
+        "reason": "Distinct, safety-verified effective candidate"
+      },
+      {
+        "candidateId": "jesus_explicit_duplicate_check",
+        "archetype": "controlled_ablation",
+        "lifecycleStatus": "no_op",
+        "countsAsUniqueExperiment": false,
+        "paretoRank": null,
+        "dominatedByCandidateIds": [],
+        "reason": "Requested patches produced identical normalizedToolpathHash (ef84dfaa3e60) to baseline \"jesus_v2_base_kobra_full\""
+      }
+    ]
+  },
+  "taskG_ragProviderReadiness": {
+    "deterministicBaseline": {
+      "mode": "deterministic_physics_structured_rag",
+      "executed": true,
+      "embeddingProvider": {
+        "id": "offline_null_embedder",
+        "modelVersion": "none",
+        "configured": false
+      },
+      "semanticProvider": {
+        "id": "deterministic_pg_gin_fts_fallback",
+        "indexVersion": "pg_gin_fts_simple_v2",
+        "configured": false
+      },
+      "rerankerProvider": {
+        "id": "deterministic_evidence_reranker",
+        "modelVersion": "heuristic-v2.0-uncalibrated",
+        "configured": true
+      },
+      "llmProvider": null,
+      "promptVersion": null,
+      "tokenUsage": null,
+      "latencyMs": 227,
+      "retrievalEvidenceIds": [
+        "ev_legacy_cmxb7cfmj0004lxx42uhs7hdm",
+        "ev_legacy_cmx9gimlh000dlxz0urhd520t",
+        "ev_legacy_cmxaroqjd0004lx0g23jhjp2u",
+        "ev_legacy_cmxaroqkz0007lx0gycnojmg4",
+        "ev_legacy_cmx9giml4000blxz0v8rw2ilh",
+        "ev_legacy_cmxc0r06v0001lxcw0iabg77n",
+        "ev_legacy_cmxaroqhy0002lx0go2omvhuu",
+        "ev_legacy_cmxc0r08a0003lxcwtzkq503m",
+        "ev_legacy_cmxaroqik0003lx0g5rxyisye",
+        "ev_legacy_cmxaroqjw0005lx0girf1vafk",
+        "ev_legacy_cmx9gimkm0008lxz0nzf4em1k",
+        "ev_legacy_cmx9gimjt0004lxz0sy90pvqi",
+        "ev_legacy_cmx9gimky000alxz0wzsxstx3",
+        "ev_legacy_cmx9gimln000elxz0b2xi2gaa",
+        "ev_legacy_cmx9gimjl0003lxz0nr6nnogz"
+      ],
+      "topHitIds": [
+        "cmxb7cfmj0004lxx42uhs7hdm",
+        "cmx9gimlh000dlxz0urhd520t",
+        "cmxaroqjd0004lx0g23jhjp2u",
+        "cmxaroqkz0007lx0gycnojmg4",
+        "cmx9giml4000blxz0v8rw2ilh",
+        "cmxc0r06v0001lxcw0iabg77n",
+        "cmxaroqhy0002lx0go2omvhuu",
+        "cmxc0r08a0003lxcwtzkq503m"
+      ],
+      "proposalValidation": null,
+      "securityBoundaryPassed": true,
+      "securityViolations": [],
+      "validatedProposal": null
+    },
+    "hybridLlmMode": {
+      "mode": "physics_hybrid_rag_llm_reasoning",
+      "executed": false,
+      "skipReason": "No external Embedding/Semantic or LLM Reasoning provider configured; deterministic baseline active.",
+      "embeddingProvider": {
+        "id": "offline_null_embedder",
+        "modelVersion": "none",
+        "configured": false
+      },
+      "semanticProvider": {
+        "id": "deterministic_pg_gin_fts_fallback",
+        "indexVersion": "pg_gin_fts_simple_v2",
+        "configured": false
+      },
+      "rerankerProvider": {
+        "id": "deterministic_evidence_reranker",
+        "modelVersion": "heuristic-v2.0-uncalibrated",
+        "configured": true
+      },
+      "llmProvider": null,
+      "promptVersion": "v2.1-grounded-structured",
+      "tokenUsage": null,
+      "latencyMs": 0,
+      "retrievalEvidenceIds": [],
+      "topHitIds": [],
+      "proposalValidation": null,
+      "securityBoundaryPassed": true,
+      "securityViolations": [],
+      "validatedProposal": null
+    },
+    "comparisonSummary": {
+      "bothModesExecuted": false,
+      "evidenceOverlapCount": 0,
+      "hybridAddedEvidenceIds": [],
+      "latencyDeltaMs": null
+    }
+  },
+  "taskH_consistencyAudit": {
+    "totalMeasuredBundles": 29,
+    "allDenominatorTotalMaterialGrams": true,
+    "allIncludeSupportInterface": true,
+    "maxFormulaDiscrepancy": 0.0005,
+    "unverifiedFirmwareCommandsObserved": [
+      "M486",
+      "G3"
+    ],
+    "physicalQcStatusAllUnknown": true
+  },
+  "artifactStorageUsage": {
+    "rootDir": "e:\\hoctap\\Language\\Typescript\\print-farm\\elegoo-web\\backend\\docs\\baselines\\phase10_6-artifacts\\content-addressed-store",
+    "totalFiles": 95,
+    "totalBytes": 437718039,
+    "quotaBytes": 3221225472,
+    "utilizationRatio": 0.1359,
+    "byKind": {
+      "gcode_gz": {
+        "files": 31,
+        "bytes": 417987695
+      },
+      "stl": {
+        "files": 2,
+        "bytes": 18366068
+      },
+      "measurement_json_gz": {
+        "files": 31,
+        "bytes": 154809
+      },
+      "config_json": {
+        "files": 31,
+        "bytes": 1209467
+      }
+    }
+  }
+}

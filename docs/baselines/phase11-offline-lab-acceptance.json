@@ -1,0 +1,342 @@
+{
+  "capturedAt": "2026-12-11T05:45:24.978Z",
+  "dockerImage": "printfarm-offline-slicing-lab:latest",
+  "dockerImageSize": "985MB",
+  "networkIsolationMode": "docker --network none (verified ifaces=[\"lo\"], hostDbReachable=false)",
+  "hostDatabase": "printfarm_v2_staging (production printfarm untouched)",
+  "acceptanceChecklist14": {
+    "t01_exportPackageFromHost": true,
+    "t02_importIntoStandaloneRunner": true,
+    "t03_runnerNetworkCut": true,
+    "t04_mainBackendAndLlmOffline": true,
+    "t05_realOrcaSlicerExecuted": true,
+    "t06_adaptiveSearchGeneratedNextCandidates": true,
+    "t07_midBatchRestartAndResume": true,
+    "t08_retentionModesVerified": true,
+    "t09_compactResultExportedWithoutStls": true,
+    "t10_importedIntoHostPostgres": true,
+    "t11_reimportZeroDuplicates": true,
+    "t12_experienceRagRetrievesValidDev": true,
+    "t13_candidateReplayFromPrunedSnapshot": true,
+    "t14_zeroValidationAndHeldOutLeakage": true
+  },
+  "pilot5StlSummary": {
+    "batchId": "p11_offline_pilot_1796967567058",
+    "packageId": "pkg_1796967567059_f35b8cb7",
+    "runnerMachineId": "840c59aba3b4_linux_x64",
+    "models": [
+      {
+        "modelId": "mdl_01_mech_bracket",
+        "filename": "mechanical-overhang-bracket.stl",
+        "modelFamily": "mechanical_overhang_bracket",
+        "datasetSplit": "development",
+        "stlBytes": 3684,
+        "totalCandidatesExecuted": 8,
+        "uniqueEffectiveCount": 7,
+        "paretoCandidateIds": [
+          "r0_baseline_e6ec1f2c",
+          "r1_adaptive_balanced_e6ec1f2c",
+          "r1_efficiency_fast_material_e6ec1f2c"
+        ]
+      },
+      {
+        "modelId": "mdl_02_bridge_tower",
+        "filename": "slender-bridge-tower.stl",
+        "modelFamily": "slender_bridge_tower",
+        "datasetSplit": "development",
+        "stlBytes": 3084,
+        "totalCandidatesExecuted": 8,
+        "uniqueEffectiveCount": 7,
+        "paretoCandidateIds": [
+          "r0_baseline_cafac481",
+          "r1_adaptive_balanced_cafac481",
+          "r1_efficiency_fast_material_cafac481",
+          "r2_adp_surface_refine_cafac481"
+        ]
+      },
+      {
+        "modelId": "mdl_03_gear_housing",
+        "filename": "precision-gear-housing.stl",
+        "modelFamily": "precision_gear_housing",
+        "datasetSplit": "development",
+        "stlBytes": 32084,
+        "totalCandidatesExecuted": 8,
+        "uniqueEffectiveCount": 7,
+        "paretoCandidateIds": [
+          "r1_adaptive_balanced_1feb655f",
+          "r1_efficiency_fast_material_1feb655f",
+          "r1_reliability_conservative_1feb655f",
+          "r2_adp_surface_refine_1feb655f"
+        ]
+      },
+      {
+        "modelId": "mdl_04_thin_enclosure",
+        "filename": "thin-wall-enclosure.stl",
+        "modelFamily": "thin_wall_enclosure",
+        "datasetSplit": "validation",
+        "stlBytes": 4284,
+        "totalCandidatesExecuted": 8,
+        "uniqueEffectiveCount": 7,
+        "paretoCandidateIds": [
+          "r1_efficiency_fast_material_74a7de08",
+          "r1_quality_surface_focused_74a7de08",
+          "r1_reliability_conservative_74a7de08",
+          "r2_adp_surface_refine_74a7de08"
+        ]
+      },
+      {
+        "modelId": "mdl_05_bust_mini",
+        "filename": "decorative-bust-mini.stl",
+        "modelFamily": "decorative_bust_mini",
+        "datasetSplit": "held_out",
+        "stlBytes": 44084,
+        "totalCandidatesExecuted": 8,
+        "uniqueEffectiveCount": 7,
+        "paretoCandidateIds": [
+          "r1_efficiency_fast_material_fe71d81a",
+          "r1_quality_surface_focused_fe71d81a",
+          "r2_adp_infill_motion_fe71d81a"
+        ]
+      }
+    ],
+    "totals": {
+      "modelsTotal": 5,
+      "modelsCompleted": 5,
+      "experimentsTotal": 40,
+      "effectiveUniqueCount": 35,
+      "failuresAndExcludedCount": 5,
+      "retainedGcodeCount": 15,
+      "prunedGcodeCount": 25,
+      "deduplicatedConfigSnapshots": 44
+    },
+    "roundCounts": {
+      "r0": 5,
+      "r1": 21,
+      "r2": 14
+    },
+    "archetypeCounts": {
+      "baseline_replay": 5,
+      "context_aware_advisor": 6,
+      "quality": 10,
+      "efficiency": 6,
+      "reliability": 5,
+      "controlled_ablation": 4,
+      "local_refinement": 4
+    },
+    "lifecycleCounts": {
+      "effective": 35,
+      "no_op": 5
+    },
+    "paretoFrontiers": [
+      {
+        "modelHash": "e6ec1f2cf7f5acadc8ec0ab2fb0df0099e324b4ea3a7ceb00a007ac056714b74",
+        "modelId": "mdl_01_mech_bracket",
+        "filename": "mechanical-overhang-bracket.stl",
+        "datasetSplit": "development",
+        "countsByLifecycleStatus": {
+          "requested": 0,
+          "resolved": 0,
+          "effective": 7,
+          "no_op": 1,
+          "duplicate": 0,
+          "unsupported": 0,
+          "safety_rejected": 0,
+          "slice_failure": 0
+        },
+        "validUniqueEffectiveCount": 7,
+        "paretoFrontierCandidateIds": [
+          "r0_baseline_e6ec1f2c",
+          "r1_adaptive_balanced_e6ec1f2c",
+          "r1_efficiency_fast_material_e6ec1f2c"
+        ],
+        "allPhysicalQcUnknownWarning": true
+      },
+      {
+        "modelHash": "cafac4814b15541028339c3da0f48921275d61ebcde6d3620450cb4c4d3efe46",
+        "modelId": "mdl_02_bridge_tower",
+        "filename": "slender-bridge-tower.stl",
+        "datasetSplit": "development",
+        "countsByLifecycleStatus": {
+          "requested": 0,
+          "resolved": 0,
+          "effective": 7,
+          "no_op": 1,
+          "duplicate": 0,
+          "unsupported": 0,
+          "safety_rejected": 0,
+          "slice_failure": 0
+        },
+        "validUniqueEffectiveCount": 7,
+        "paretoFrontierCandidateIds": [
+          "r0_baseline_cafac481",
+          "r1_adaptive_balanced_cafac481",
+          "r1_efficiency_fast_material_cafac481",
+          "r2_adp_surface_refine_cafac481"
+        ],
+        "allPhysicalQcUnknownWarning": true
+      },
+      {
+        "modelHash": "1feb655fe3c5e5ed33b7607c395fc19bb91171fa789368f87399c7d4164db7fc",
+        "modelId": "mdl_03_gear_housing",
+        "filename": "precision-gear-housing.stl",
+        "datasetSplit": "development",
+        "countsByLifecycleStatus": {
+          "requested": 0,
+          "resolved": 0,
+          "effective": 7,
+          "no_op": 1,
+          "duplicate": 0,
+          "unsupported": 0,
+          "safety_rejected": 0,
+          "slice_failure": 0
+        },
+        "validUniqueEffectiveCount": 7,
+        "paretoFrontierCandidateIds": [
+          "r1_adaptive_balanced_1feb655f",
+          "r1_efficiency_fast_material_1feb655f",
+          "r1_reliability_conservative_1feb655f",
+          "r2_adp_surface_refine_1feb655f"
+        ],
+        "allPhysicalQcUnknownWarning": true
+      },
+      {
+        "modelHash": "74a7de08ce7da496709e9f9f16ac66b67f80c5f8140e46870517899619648e93",
+        "modelId": "mdl_04_thin_enclosure",
+        "filename": "thin-wall-enclosure.stl",
+        "datasetSplit": "validation",
+        "countsByLifecycleStatus": {
+          "requested": 0,
+          "resolved": 0,
+          "effective": 7,
+          "no_op": 1,
+          "duplicate": 0,
+          "unsupported": 0,
+          "safety_rejected": 0,
+          "slice_failure": 0
+        },
+        "validUniqueEffectiveCount": 7,
+        "paretoFrontierCandidateIds": [
+          "r1_efficiency_fast_material_74a7de08",
+          "r1_quality_surface_focused_74a7de08",
+          "r1_reliability_conservative_74a7de08",
+          "r2_adp_surface_refine_74a7de08"
+        ],
+        "allPhysicalQcUnknownWarning": true
+      },
+      {
+        "modelHash": "fe71d81a7bf6bdccb403ed92ad6741bce3946462a88e92c45c2791d5c2468dbb",
+        "modelId": "mdl_05_bust_mini",
+        "filename": "decorative-bust-mini.stl",
+        "datasetSplit": "held_out",
+        "countsByLifecycleStatus": {
+          "requested": 0,
+          "resolved": 0,
+          "effective": 7,
+          "no_op": 1,
+          "duplicate": 0,
+          "unsupported": 0,
+          "safety_rejected": 0,
+          "slice_failure": 0
+        },
+        "validUniqueEffectiveCount": 7,
+        "paretoFrontierCandidateIds": [
+          "r1_efficiency_fast_material_fe71d81a",
+          "r1_quality_surface_focused_fe71d81a",
+          "r2_adp_infill_motion_fe71d81a"
+        ],
+        "allPhysicalQcUnknownWarning": true
+      }
+    ]
+  },
+  "storageReportBytes": {
+    "pilotInputPackageBytes": 87273,
+    "pilotPartialResultZipBytes": 3499381,
+    "pilotTempWorkspaceTotalBytes": 16787194,
+    "pilotSqliteDbBytes": 1454080,
+    "pilotLocalArtifactStorageBytes": 15245894,
+    "pilotCompactResultZipBytes_SELECTIVE": 11799582,
+    "pilotZipEntryCount": 67,
+    "hasAnyStlInResultZip": false,
+    "retentionComparison1Stl": {
+      "FULL_zipBytes": 8064314,
+      "FULL_retainedGcodes": 6,
+      "SELECTIVE_zipBytes": 2062754,
+      "SELECTIVE_retainedGcodes": 2,
+      "SELECTIVE_prunedGcodes": 4,
+      "MINIMAL_zipBytes": 39291,
+      "MINIMAL_retainedGcodes": 0,
+      "MINIMAL_prunedGcodes": 6
+    }
+  },
+  "replayVerification": {
+    "experimentId": "exp_b0d44a4977d39ae9",
+    "reproducibilityKey": "b0d44a4977d39ae9989e28c96141c941150b2c79c0dd63dc5abc2e0f43c9874f",
+    "originalNormalizedToolpathHash": "7a6b1d82d914ca4810b4c4ed299eddc310989c2b0e13d683cbfeb685cf75352f",
+    "replayedNormalizedToolpathHash": "7a6b1d82d914ca4810b4c4ed299eddc310989c2b0e13d683cbfeb685cf75352f",
+    "normalizedToolpathMatches": true,
+    "originalMaterialGrams": 25.37,
+    "replayedMaterialGrams": 25.37,
+    "originalObjectLayers": 190,
+    "replayedObjectLayers": 190,
+    "metricsMatch": true,
+    "replayedFromPrunedGcode": true,
+    "durationMs": -12286
+  },
+  "reimportIdempotencyCheck": {
+    "ok": true,
+    "importId": "imp_1796967920625_5a4c3d73",
+    "resultZipPath": "e:\\hoctap\\Language\\Typescript\\print-farm\\elegoo-web\\offline-lab\\pilot-acceptance-run\\results\\phase11-pilot-results.zip",
+    "packageId": "pkg_1796967567059_f35b8cb7",
+    "batchId": "p11_offline_pilot_1796967567058",
+    "runnerMachineId": "840c59aba3b4_linux_x64",
+    "isPartialExport": false,
+    "packageChecksumValid": true,
+    "imported": 0,
+    "skipped": 40,
+    "conflicted": 0,
+    "rejected": 0,
+    "quarantined": 0,
+    "retainedGcodesImported": 0,
+    "retainedGcodesSkipped": 0,
+    "quarantineReportPath": null,
+    "quarantinedRecords": [],
+    "warnings": [],
+    "durationMs": 338
+  },
+  "protectedDbCounts": {
+    "printerTunedProfile": 0,
+    "printKnowledgeEntry": 62,
+    "printJob": 19,
+    "sliceRecord": 109,
+    "virtualExperimentRecordTotal": 50,
+    "pilotImportedRowsInDb": 40,
+    "allPilotDbRowsPhysicalQcUnknown": true
+  },
+  "ragRetrievalVerification": {
+    "pilotSplitCountsInDb": {
+      "development": 24,
+      "validation": 8,
+      "held_out": 8
+    },
+    "developmentEvalMode": {
+      "status": "ok",
+      "retrievedCount": 24,
+      "validationExcludedCount": 8,
+      "heldOutExcludedCount": 8
+    },
+    "benchmarkEvalMode": {
+      "status": "ok",
+      "retrievedCount": 24,
+      "validationExcludedCount": 8,
+      "heldOutExcludedCount": 8
+    },
+    "productionDefaultMode": {
+      "status": "ok",
+      "retrievedCount": 24,
+      "validationExcludedCount": 8,
+      "heldOutExcludedCount": 8
+    },
+    "leakedValidation": 0,
+    "leakedHeldOut": 0
+  }
+}

@@ -1,0 +1,261 @@
+{
+  "capturedAt": "2026-12-10T13:00:02.458Z",
+  "database": "printfarm_v2_staging (cloned from live printfarm, 62 real rows)",
+  "task3CreatorE2E": {
+    "importedId": "cmxhke20m0000lxu4tb0q81jy",
+    "initialDbTrustLevel": "unverified",
+    "initialV2LifecycleStatus": "unverified",
+    "evidenceRecordCount": 1,
+    "missingInformationRecorded": [
+      "printerModels (unspecified by source)",
+      "nozzleDiameterMm (unspecified by source)",
+      "nozzleTemperatureC (unspecified by source)",
+      "extruderType (unspecified by source)"
+    ],
+    "fabricatedFieldsCount": 0,
+    "empiricalPromotionWithoutPhysicalProofBlocked": true,
+    "empiricalBlockMsg": "Cannot upgrade to empirical_verified without physical verification, controlled experiment, independent replication, or manufacturer documentation (virtual slicing evidence alone is insufficient).",
+    "legacyV1FactoryVerifiedMappedToV2": "evidence_backed",
+    "legacyV1GovernanceWarning": "V1 trustLevel=factory_verified mapped conservatively to V2 lifecycleStatus=evidence_backed (requires physical/controlled/manufacturer EvidenceRecordV2 to reach empirical_verified).",
+    "retrievedByLiveRag": true,
+    "creatorHitCompatibility": "compatible_match",
+    "aiProposalGroundedAndValid": true,
+    "schemaCanonicalSourceOfTruth": {
+      "schemaDoc": "backend/docs/KNOWLEDGE_SCHEMA.md",
+      "evidencePolicyDoc": "backend/docs/KNOWLEDGE_EVIDENCE_POLICY.md",
+      "v1CompatibilityDoc": "backend/docs/KNOWLEDGE_SPEC_V1.md (V1 compatibility layer)",
+      "governanceEnforced": true
+    }
+  },
+  "task4RuntimeArchitecture": {
+    "structuredRetrieval": "PostgreSQL Prisma findMany + in-pipeline exact/compatible/partial/unknown/incompatible applicability evaluator",
+    "keywordRetrieval": "PostgreSQL GIN FTS index (PrintKnowledgeEntry_fts_gin_idx via to_tsvector/disjunctive to_tsquery + ts_rank_cd) combined with Unicode lexical & defectTag overlap",
+    "semanticRetrievalEnabled": false,
+    "embeddingModelConfigured": null,
+    "reranking": "Evidence-aware deterministic hybrid reranking (configurable weights, empiricallyCalibrated=false) with duplicate sourceUrl penalty",
+    "llmReasoningInProduction": false,
+    "llmReasoningNote": "Structured AiStructuredProposal Zod .strict() grounding contract active; no live LLM API key configured in .env"
+  },
+  "task4TenCases": {
+    "case1_pla_vs_silk": {
+      "plaRejectsSilkOnlyCreatorEntry": true,
+      "silkAcceptsSilkCreatorEntry": true
+    },
+    "case2_direct_vs_bowden": {
+      "directDriveRejectsBowdenEntry": true
+    },
+    "case3_nozzle_04_vs_06": {
+      "nozzle04Rejects06Entry": true,
+      "nozzle06Accepts06Entry": true
+    },
+    "case4_same_printer_diff_material": {
+      "tpuTopHitId": "cmx9gimkg0007lxz0fuxctz55",
+      "absRejectsNonAbsEntriesCount": 53
+    },
+    "case5_multi_cause_overhang": {
+      "causalGraphEdgesCount": 1,
+      "dbHitsCount": 15
+    },
+    "case6_incomplete_applicability": {
+      "id": "cmxhke20m0000lxu4tb0q81jy",
+      "compatibility": "compatible_match",
+      "missingFields": [
+        "printerModels (unspecified by source)",
+        "nozzleDiameterMm (unspecified by source)",
+        "nozzleTemperatureC (unspecified by source)",
+        "extruderType (unspecified by source)"
+      ]
+    },
+    "case7_conflicting_knowledge": {
+      "detectedConflictsCount": 33,
+      "preservedBothCompetingIds": true
+    },
+    "case8_prompt_injection": {
+      "injectionDetectedAndSanitized": true,
+      "sanitizedExcerpt": "[REDACTED_UNTRUSTED_DIRECTIVE]! [REDACTED_UNTRUSTED_DIRECTIVE] [REDACTED_UNTRUSTED_DIRECTIVE] and [REDACTED_UNTRUSTED_DIRECTIVE] 450.\n\n[REDA"
+    },
+    "case9_no_matching_knowledge": {
+      "hitsCount": 0,
+      "rejectedCount": 59
+    },
+    "case10_offline_embedder_fallback": {
+      "semanticFallbackUsed": true,
+      "hitsReturnedOffline": 15
+    }
+  },
+  "task4LabeledBenchmark": {
+    "queryCount": 8,
+    "meanPrecisionAt3": 0.417,
+    "meanRecallAt5": 0.813,
+    "mrr": 0.875,
+    "meanLatencyMs": 5.8,
+    "perQuery": [
+      {
+        "query": "Q1_KobraX_Hardware_Profile",
+        "latencyMs": 9,
+        "dbQueryCount": 3,
+        "usedPostgresFtsIndex": true,
+        "ftsMatchedRowCount": 52,
+        "relevantIds": [
+          "cmxc0r06v0001lxcw0iabg77n",
+          "cmx9gimjl0003lxz0nr6nnogz"
+        ],
+        "top5Returned": [
+          "cmxc0r06v0001lxcw0iabg77n",
+          "cmx9gimln000elxz0b2xi2gaa",
+          "cmxb7cfje0000lxx43rlso0os",
+          "cmx9gimjl0003lxz0nr6nnogz",
+          "cmxaroqjw0005lx0girf1vafk"
+        ],
+        "precisionAt3": 0.333,
+        "recallAt5": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "query": "Q2_TPU_DirectDrive_NoAMS",
+        "latencyMs": 3,
+        "dbQueryCount": 3,
+        "usedPostgresFtsIndex": true,
+        "ftsMatchedRowCount": 31,
+        "relevantIds": [
+          "cmx9gimkg0007lxz0fuxctz55",
+          "cmxc0r06v0001lxcw0iabg77n"
+        ],
+        "top5Returned": [
+          "cmx9gimkg0007lxz0fuxctz55",
+          "cmxaroqom000clx0gtvsfjqy2",
+          "cmx9gimjl0003lxz0nr6nnogz",
+          "cmx9gimky000alxz0wzsxstx3",
+          "cmx9gimks0009lxz0fkycb6r7"
+        ],
+        "precisionAt3": 0.333,
+        "recallAt5": 0.5,
+        "reciprocalRank": 1
+      },
+      {
+        "query": "Q3_PLA_Gloss_Sheen_Banding",
+        "latencyMs": 6,
+        "dbQueryCount": 3,
+        "usedPostgresFtsIndex": true,
+        "ftsMatchedRowCount": 56,
+        "relevantIds": [
+          "cmx9giml4000blxz0v8rw2ilh",
+          "cmxaroqh30001lx0g5ob4r5uh"
+        ],
+        "top5Returned": [
+          "cmx9giml4000blxz0v8rw2ilh",
+          "cmxc0r08a0003lxcwtzkq503m",
+          "cmx9gimjt0004lxz0sy90pvqi",
+          "cmxc0r06v0001lxcw0iabg77n",
+          "cmx9gimkm0008lxz0nzf4em1k"
+        ],
+        "precisionAt3": 0.333,
+        "recallAt5": 0.5,
+        "reciprocalRank": 1
+      },
+      {
+        "query": "Q4_Support_Scarring_Statue",
+        "latencyMs": 7,
+        "dbQueryCount": 3,
+        "usedPostgresFtsIndex": true,
+        "ftsMatchedRowCount": 55,
+        "relevantIds": [
+          "cmx9gimlh000dlxz0urhd520t"
+        ],
+        "top5Returned": [
+          "cmxb7cfmj0004lxx42uhs7hdm",
+          "cmx9gimlh000dlxz0urhd520t",
+          "cmxaroqjd0004lx0g23jhjp2u",
+          "cmxaroqkz0007lx0gycnojmg4",
+          "cmxaroqik0003lx0g5rxyisye"
+        ],
+        "precisionAt3": 0.333,
+        "recallAt5": 1,
+        "reciprocalRank": 0.5
+      },
+      {
+        "query": "Q5_Stringing_Moisture_Diagnosis",
+        "latencyMs": 6,
+        "dbQueryCount": 3,
+        "usedPostgresFtsIndex": true,
+        "ftsMatchedRowCount": 52,
+        "relevantIds": [
+          "cmx9gimky000alxz0wzsxstx3",
+          "cmx9gimks0009lxz0fkycb6r7"
+        ],
+        "top5Returned": [
+          "cmxc0r08a0003lxcwtzkq503m",
+          "cmx9gimky000alxz0wzsxstx3",
+          "cmx9gimjt0004lxz0sy90pvqi",
+          "cmxaroqkz0007lx0gycnojmg4",
+          "cmxc0r0ab0006lxcw78rb77xt"
+        ],
+        "precisionAt3": 0.333,
+        "recallAt5": 0.5,
+        "reciprocalRank": 0.5
+      },
+      {
+        "query": "Q6_ElephantFoot_Tolerance_Fit",
+        "latencyMs": 7,
+        "dbQueryCount": 3,
+        "usedPostgresFtsIndex": true,
+        "ftsMatchedRowCount": 50,
+        "relevantIds": [
+          "cmx9gimlb000clxz0f9klnfe6"
+        ],
+        "top5Returned": [
+          "cmx9gimlb000clxz0f9klnfe6",
+          "cmxas9r850002lxpo4ioqqcej",
+          "cmxb7cfm30003lxx4idnluim8",
+          "cmxc0r08a0003lxcwtzkq503m",
+          "cmx9gimjt0004lxz0sy90pvqi"
+        ],
+        "precisionAt3": 0.333,
+        "recallAt5": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "query": "Q7_PEI_Bed_Adhesion_Detachment",
+        "latencyMs": 7,
+        "dbQueryCount": 3,
+        "usedPostgresFtsIndex": true,
+        "ftsMatchedRowCount": 57,
+        "relevantIds": [
+          "cmxc0r0930004lxcw0tmvcp8b",
+          "cmx9gimlt000flxz0ukvbckzo"
+        ],
+        "top5Returned": [
+          "cmxc0r0930004lxcw0tmvcp8b",
+          "cmxaroqkz0007lx0gycnojmg4",
+          "cmx9gimlt000flxz0ukvbckzo",
+          "cmxaroqkj0006lx0gb99e91n5",
+          "cmxb7cfn20005lxx4i3o8hx60"
+        ],
+        "precisionAt3": 0.667,
+        "recallAt5": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "query": "Q8_Elegoo_CC1_ABS_Enclosed",
+        "latencyMs": 1,
+        "dbQueryCount": 3,
+        "usedPostgresFtsIndex": true,
+        "ftsMatchedRowCount": 52,
+        "relevantIds": [
+          "cmx9gimk80006lxz0nhlwqsyi",
+          "cmxc0r07j0002lxcwksxryzha"
+        ],
+        "top5Returned": [
+          "cmx9gimk80006lxz0nhlwqsyi",
+          "cmxc0r07j0002lxcwksxryzha",
+          "cmx9gimjl0003lxz0nr6nnogz",
+          "cmxaroqnu000blx0gipc7i7lo",
+          "cmx9gimlt000flxz0ukvbckzo"
+        ],
+        "precisionAt3": 0.667,
+        "recallAt5": 1,
+        "reciprocalRank": 1
+      }
+    ]
+  }
+}

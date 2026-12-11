@@ -3,6 +3,7 @@ import {
   normalizePrivateSubnet,
   parseAnycubicInfoResponse,
   parseElegooSdcpPacket,
+  parseFlashForgeDiscoveryPacket,
 } from './lan-discovery.service';
 
 describe('LanDiscoveryService parsers & SSRF guards', () => {
@@ -96,5 +97,21 @@ describe('LanDiscoveryService parsers & SSRF guards', () => {
     expect(normalizePrivateSubnet('169.254.169.0/24')).toBeNull();
     expect(normalizePrivateSubnet('127.0.0.0/24')).toBeNull();
     expect(normalizePrivateSubnet('invalid-subnet')).toBeNull();
+  });
+
+  it('parses FlashForge 276-byte binary UDP discovery packet with name at 0x00 and SN at 0x92', () => {
+    const buf = Buffer.alloc(276, 0);
+    Buffer.from('FlashForge Creator 5 Pro', 'ascii').copy(buf, 0x00);
+    Buffer.from('SNM2501001234', 'ascii').copy(buf, 0x92);
+
+    expect(parseFlashForgeDiscoveryPacket(buf, '192.168.1.120')).toEqual({
+      ip: '192.168.1.120',
+      brand: 'flashforge',
+      model: 'creator-5-pro',
+      name: 'FlashForge Creator 5 Pro',
+      serialNumber: 'SNM2501001234',
+      firmware: null,
+      protocol: 'flashforge-udp',
+    });
   });
 });

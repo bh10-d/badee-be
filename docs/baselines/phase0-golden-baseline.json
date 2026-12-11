@@ -1,0 +1,1111 @@
+﻿{
+  "capturedAt": "2026-12-10T08:46:25.124Z",
+  "stlBaseline": {
+    "jesusStl": {
+      "durationMs": 146,
+      "filename": "jesus-in-prayer_1778879932_generate.stl",
+      "triangleCount": 367246,
+      "sizeMm": {
+        "x": 70.5,
+        "y": 66.8,
+        "z": 200
+      },
+      "volumeCm3": 315.69,
+      "surfaceAreaCm2": 453.39,
+      "overhangPercent": 2.3,
+      "severeOverhangPercent": 1.1,
+      "bedContactAreaMm2": 2369.4,
+      "bedContactRatio": 0.504,
+      "stabilityRatio": 2.99,
+      "riskLevel": "auto_support",
+      "needsSupport": false,
+      "supportType": "none",
+      "supportExtraGrams": 0,
+      "needsBrim": true,
+      "brimWidthMm": 6,
+      "recommendedOrientation": {
+        "axis": "+Z",
+        "label": "Current orientation (as uploaded)",
+        "shouldRotate": false,
+        "estimatedOverhangPercent": 2.3
+      },
+      "presetCode": "standard",
+      "estimatedPartGrams": 140.9,
+      "estimatedTotalGrams": 141.5,
+      "estimatedSec": 42450,
+      "warnings": [],
+      "autoActions": [
+        "Enable 6mm Outer Brim (height/base ratio 2.99×, bed contact 50%)"
+      ]
+    }
+  },
+  "gcodeBaselines": [
+    {
+      "id": "bishop_oem_020",
+      "file": "tai-lieu-check/1203-1218-obj_13_bishop_v5_plate(01)_PLA_0.2_1h30m56s.gcode",
+      "sizeMB": 11.87,
+      "parseDefaultMs": 754,
+      "heapDeltaMB": 102.3,
+      "metadata": {
+        "slicerName": "AnycubicSlicerNext 2.0.0.7 on 2026-12-03 at 12:16:11",
+        "printerBrand": "anycubic",
+        "printerModel": "kobra-x",
+        "materialCode": "PLA",
+        "nozzleMm": 0.4,
+        "layerHeightMm": 0.2,
+        "nozzleTempC": 205,
+        "bedTempC": 60,
+        "outerWallSpeedMmS": 200,
+        "estimatedSec": 5456,
+        "filamentGrams": 23.9,
+        "layerCountMeta": 495,
+        "gcodeFlavor": "klipper",
+        "flowRatio": 0.96,
+        "wallLoops": 2,
+        "zHop": 0.4,
+        "zHopTypes": "Slope Lift",
+        "retractLen": 0.8,
+        "filamentRetractLen": 1.3
+      },
+      "workerParseGcodeStats": {
+        "estimatedSec": 5456,
+        "filamentGrams": 23.9,
+        "filamentMeters": 8.01,
+        "perFilamentGrams": [
+          23.9
+        ],
+        "toolchangeCount": 0,
+        "layerCount": 990
+      },
+      "validator": {
+        "safe": true,
+        "violations": [],
+        "maxNozzleTemp": 205,
+        "maxBedTemp": 60,
+        "boundsMm": {
+          "minX": 0,
+          "maxX": 168.3,
+          "minY": 0,
+          "maxY": 162.4,
+          "maxZ": 99.4
+        }
+      },
+      "layerBreakdownFull": {
+        "parsedTotalLayers": 495,
+        "objectLayers": 495,
+        "supportOnlyLayers": 0,
+        "totalSegmentsFull": 367427,
+        "totalSegmentsDefault800k": 367427,
+        "totalSegments200k": 183961,
+        "sizeMmFull": {
+          "x": 77,
+          "y": 65.1,
+          "z": 99
+        },
+        "totalGramsParsed": 23.91,
+        "supportGramsParsed": 6.58,
+        "supportMassRatio": 0.2752,
+        "supportSegmentRatioFull": 0.3624,
+        "flowRangeFull": {
+          "min": 0.1,
+          "max": 13.2
+        }
+      },
+      "decimationSensitivity": {
+        "full5M": {
+          "score": 60,
+          "shortLayerStreak": 48,
+          "exposedSlopeLayers": 146,
+          "midTopSurfaceSegCount": 690,
+          "issues": [
+            "stair_stepping",
+            "speed_banding",
+            "heat_soak",
+            "stringing_crossing",
+            "pinhole_flow",
+            "shallow_slope_top_exposure"
+          ]
+        },
+        "default800k": {
+          "score": 60,
+          "shortLayerStreak": 48,
+          "exposedSlopeLayers": 146,
+          "midTopSurfaceSegCount": 690,
+          "issues": [
+            "stair_stepping",
+            "speed_banding",
+            "heat_soak",
+            "stringing_crossing",
+            "pinhole_flow",
+            "shallow_slope_top_exposure"
+          ]
+        },
+        "dataset200k": {
+          "score": 60,
+          "shortLayerStreak": 442,
+          "exposedSlopeLayers": 145,
+          "midTopSurfaceSegCount": 334,
+          "issues": [
+            "stair_stepping",
+            "speed_banding",
+            "heat_soak",
+            "stringing_crossing",
+            "pinhole_flow",
+            "shallow_slope_top_exposure"
+          ]
+        }
+      },
+      "qualityReportDefault": {
+        "score": 60,
+        "grade": "risk",
+        "subScores": {
+          "glossAndSheen": 62,
+          "detailSharpness": 58,
+          "antiPitting": 30,
+          "antiStringing": 68,
+          "supportAndOverhang": 88,
+          "speedEfficiency": 80
+        },
+        "geometryClass": "organic_curved",
+        "issues": [
+          {
+            "id": "stair_stepping",
+            "severity": "high",
+            "penalty": 16,
+            "patchCount": 2
+          },
+          {
+            "id": "speed_banding",
+            "severity": "medium",
+            "penalty": 10,
+            "patchCount": 2
+          },
+          {
+            "id": "heat_soak",
+            "severity": "medium",
+            "penalty": 9,
+            "patchCount": 2
+          },
+          {
+            "id": "stringing_crossing",
+            "severity": "high",
+            "penalty": 9,
+            "patchCount": 3
+          },
+          {
+            "id": "pinhole_flow",
+            "severity": "high",
+            "penalty": 7,
+            "patchCount": 2
+          },
+          {
+            "id": "shallow_slope_top_exposure",
+            "severity": "high",
+            "penalty": 16,
+            "patchCount": 7
+          }
+        ],
+        "balancedPatchCount": 37
+      }
+    },
+    {
+      "id": "bishop_sys_baseline_020",
+      "file": "uploads/slice-history/sl_1796845465253_50820292.gcode.gz",
+      "sizeMB": 11.79,
+      "parseDefaultMs": 706,
+      "heapDeltaMB": 1.7,
+      "metadata": {
+        "slicerName": "OrcaSlicer 2.3.0 on 2026-12-09 at 19:44:33",
+        "printerBrand": "anycubic",
+        "printerModel": "kobra-x",
+        "materialCode": "PLA",
+        "nozzleMm": 0.4,
+        "layerHeightMm": 0.2,
+        "nozzleTempC": 220,
+        "bedTempC": 60,
+        "outerWallSpeedMmS": 200,
+        "estimatedSec": 5202,
+        "filamentGrams": 23.77,
+        "layerCountMeta": 495,
+        "gcodeFlavor": "marlin2",
+        "flowRatio": 0.96,
+        "wallLoops": 2,
+        "zHop": 0.4,
+        "zHopTypes": "Slope Lift",
+        "retractLen": 0.8,
+        "filamentRetractLen": 1.3
+      },
+      "workerParseGcodeStats": {
+        "estimatedSec": 5202,
+        "filamentGrams": 23.8,
+        "filamentMeters": 7.97,
+        "perFilamentGrams": [
+          23.77
+        ],
+        "toolchangeCount": 0,
+        "layerCount": 990
+      },
+      "validator": {
+        "safe": true,
+        "violations": [],
+        "maxNozzleTemp": 0,
+        "maxBedTemp": 0,
+        "boundsMm": {
+          "minX": 10,
+          "maxX": 165.3,
+          "minY": 100.4,
+          "maxY": 245,
+          "maxZ": 109
+        }
+      },
+      "layerBreakdownFull": {
+        "parsedTotalLayers": 495,
+        "objectLayers": 495,
+        "supportOnlyLayers": 0,
+        "totalSegmentsFull": 374555,
+        "totalSegmentsDefault800k": 374555,
+        "totalSegments200k": 187543,
+        "sizeMmFull": {
+          "x": 71,
+          "y": 59,
+          "z": 99
+        },
+        "totalGramsParsed": 23.77,
+        "supportGramsParsed": 6.44,
+        "supportMassRatio": 0.2709,
+        "supportSegmentRatioFull": 0.3815,
+        "flowRangeFull": {
+          "min": 0,
+          "max": 12.7
+        }
+      },
+      "decimationSensitivity": {
+        "full5M": {
+          "score": 61,
+          "shortLayerStreak": 49,
+          "exposedSlopeLayers": 144,
+          "midTopSurfaceSegCount": 688,
+          "issues": [
+            "stair_stepping",
+            "speed_banding",
+            "heat_soak",
+            "stringing_crossing",
+            "pinhole_flow",
+            "shallow_slope_top_exposure"
+          ]
+        },
+        "default800k": {
+          "score": 61,
+          "shortLayerStreak": 49,
+          "exposedSlopeLayers": 144,
+          "midTopSurfaceSegCount": 688,
+          "issues": [
+            "stair_stepping",
+            "speed_banding",
+            "heat_soak",
+            "stringing_crossing",
+            "pinhole_flow",
+            "shallow_slope_top_exposure"
+          ]
+        },
+        "dataset200k": {
+          "score": 61,
+          "shortLayerStreak": 489,
+          "exposedSlopeLayers": 142,
+          "midTopSurfaceSegCount": 343,
+          "issues": [
+            "stair_stepping",
+            "speed_banding",
+            "heat_soak",
+            "stringing_crossing",
+            "pinhole_flow",
+            "shallow_slope_top_exposure"
+          ]
+        }
+      },
+      "qualityReportDefault": {
+        "score": 61,
+        "grade": "risk",
+        "subScores": {
+          "glossAndSheen": 62,
+          "detailSharpness": 58,
+          "antiPitting": 34,
+          "antiStringing": 68,
+          "supportAndOverhang": 88,
+          "speedEfficiency": 80
+        },
+        "geometryClass": "organic_curved",
+        "issues": [
+          {
+            "id": "stair_stepping",
+            "severity": "high",
+            "penalty": 16,
+            "patchCount": 2
+          },
+          {
+            "id": "speed_banding",
+            "severity": "medium",
+            "penalty": 10,
+            "patchCount": 2
+          },
+          {
+            "id": "heat_soak",
+            "severity": "medium",
+            "penalty": 9,
+            "patchCount": 2
+          },
+          {
+            "id": "stringing_crossing",
+            "severity": "high",
+            "penalty": 9,
+            "patchCount": 3
+          },
+          {
+            "id": "pinhole_flow",
+            "severity": "high",
+            "penalty": 7,
+            "patchCount": 2
+          },
+          {
+            "id": "shallow_slope_top_exposure",
+            "severity": "high",
+            "penalty": 16,
+            "patchCount": 7
+          }
+        ],
+        "balancedPatchCount": 38
+      }
+    },
+    {
+      "id": "bishop_sys_balanced_020",
+      "file": "uploads/slice-history/sl_1796845487609_40b9bd95.gcode.gz",
+      "sizeMB": 14.05,
+      "parseDefaultMs": 817,
+      "heapDeltaMB": -1.1,
+      "metadata": {
+        "slicerName": "OrcaSlicer 2.3.0 on 2026-12-09 at 19:44:54",
+        "printerBrand": "anycubic",
+        "printerModel": "kobra-x",
+        "materialCode": "PLA",
+        "nozzleMm": 0.4,
+        "layerHeightMm": 0.2,
+        "nozzleTempC": 220,
+        "bedTempC": 60,
+        "outerWallSpeedMmS": 60,
+        "estimatedSec": 5904,
+        "filamentGrams": 26.51,
+        "layerCountMeta": 495,
+        "gcodeFlavor": "marlin2",
+        "flowRatio": 0.98,
+        "wallLoops": 3,
+        "zHop": 0,
+        "zHopTypes": "Slope Lift",
+        "retractLen": 1,
+        "filamentRetractLen": 1.3
+      },
+      "workerParseGcodeStats": {
+        "estimatedSec": 5904,
+        "filamentGrams": 26.5,
+        "filamentMeters": 8.89,
+        "perFilamentGrams": [
+          26.51
+        ],
+        "toolchangeCount": 0,
+        "layerCount": 990
+      },
+      "validator": {
+        "safe": true,
+        "violations": [],
+        "maxNozzleTemp": 0,
+        "maxBedTemp": 0,
+        "boundsMm": {
+          "minX": 10,
+          "maxX": 165.4,
+          "minY": 101.1,
+          "maxY": 245,
+          "maxZ": 109
+        }
+      },
+      "layerBreakdownFull": {
+        "parsedTotalLayers": 495,
+        "objectLayers": 495,
+        "supportOnlyLayers": 0,
+        "totalSegmentsFull": 446783,
+        "totalSegmentsDefault800k": 446783,
+        "totalSegments200k": 149249,
+        "sizeMmFull": {
+          "x": 71.6,
+          "y": 58.2,
+          "z": 99
+        },
+        "totalGramsParsed": 26.5,
+        "supportGramsParsed": 6.63,
+        "supportMassRatio": 0.2502,
+        "supportSegmentRatioFull": 0.3197,
+        "flowRangeFull": {
+          "min": 0,
+          "max": 12.9
+        }
+      },
+      "decimationSensitivity": {
+        "full5M": {
+          "score": 81,
+          "shortLayerStreak": 24,
+          "exposedSlopeLayers": 135,
+          "midTopSurfaceSegCount": 434,
+          "issues": [
+            "stair_stepping",
+            "stringing_crossing",
+            "pinhole_flow",
+            "shallow_slope_top_exposure"
+          ]
+        },
+        "default800k": {
+          "score": 81,
+          "shortLayerStreak": 24,
+          "exposedSlopeLayers": 135,
+          "midTopSurfaceSegCount": 434,
+          "issues": [
+            "stair_stepping",
+            "stringing_crossing",
+            "pinhole_flow",
+            "shallow_slope_top_exposure"
+          ]
+        },
+        "dataset200k": {
+          "score": 81,
+          "shortLayerStreak": 441,
+          "exposedSlopeLayers": 135,
+          "midTopSurfaceSegCount": 143,
+          "issues": [
+            "stair_stepping",
+            "stringing_crossing",
+            "pinhole_flow",
+            "shallow_slope_top_exposure"
+          ]
+        }
+      },
+      "qualityReportDefault": {
+        "score": 81,
+        "grade": "good",
+        "subScores": {
+          "glossAndSheen": 80,
+          "detailSharpness": 72,
+          "antiPitting": 90,
+          "antiStringing": 70,
+          "supportAndOverhang": 98,
+          "speedEfficiency": 82
+        },
+        "geometryClass": "organic_curved",
+        "issues": [
+          {
+            "id": "stair_stepping",
+            "severity": "medium",
+            "penalty": 9,
+            "patchCount": 1
+          },
+          {
+            "id": "stringing_crossing",
+            "severity": "high",
+            "penalty": 9,
+            "patchCount": 1
+          },
+          {
+            "id": "pinhole_flow",
+            "severity": "low",
+            "penalty": 7,
+            "patchCount": 1
+          },
+          {
+            "id": "shallow_slope_top_exposure",
+            "severity": "high",
+            "penalty": 16,
+            "patchCount": 1
+          }
+        ],
+        "balancedPatchCount": 10
+      }
+    },
+    {
+      "id": "jesus_sys_baseline_020",
+      "file": "uploads/slice-history/sl_1796847071655_a262f5b3.gcode.gz",
+      "sizeMB": 41.12,
+      "parseDefaultMs": 2160,
+      "heapDeltaMB": 273,
+      "metadata": {
+        "slicerName": "OrcaSlicer 2.3.0 on 2026-12-09 at 20:11:11",
+        "printerBrand": "anycubic",
+        "printerModel": "kobra-x",
+        "materialCode": "PLA",
+        "nozzleMm": 0.4,
+        "layerHeightMm": 0.2,
+        "nozzleTempC": 220,
+        "bedTempC": 60,
+        "outerWallSpeedMmS": 200,
+        "estimatedSec": 17048,
+        "filamentGrams": 117.12,
+        "layerCountMeta": 1000,
+        "gcodeFlavor": "marlin2",
+        "flowRatio": 0.98,
+        "wallLoops": 2,
+        "zHop": 0,
+        "zHopTypes": "Spiral Lift",
+        "retractLen": 1,
+        "filamentRetractLen": 1.3
+      },
+      "workerParseGcodeStats": {
+        "estimatedSec": 17048,
+        "filamentGrams": 117.1,
+        "filamentMeters": 39.27,
+        "perFilamentGrams": [
+          117.12
+        ],
+        "toolchangeCount": 0,
+        "layerCount": 2000
+      },
+      "validator": {
+        "safe": true,
+        "violations": [],
+        "maxNozzleTemp": 0,
+        "maxBedTemp": 0,
+        "boundsMm": {
+          "minX": 10,
+          "maxX": 165,
+          "minY": 68.2,
+          "maxY": 245,
+          "maxZ": 210
+        }
+      },
+      "layerBreakdownFull": {
+        "parsedTotalLayers": 1000,
+        "objectLayers": 1000,
+        "supportOnlyLayers": 0,
+        "totalSegmentsFull": 1361638,
+        "totalSegmentsDefault800k": 681326,
+        "totalSegments200k": 171081,
+        "sizeMmFull": {
+          "x": 70,
+          "y": 95,
+          "z": 200
+        },
+        "totalGramsParsed": 117.11,
+        "supportGramsParsed": 18.08,
+        "supportMassRatio": 0.1544,
+        "supportSegmentRatioFull": 0.2367,
+        "flowRangeFull": {
+          "min": 0,
+          "max": 13
+        }
+      },
+      "decimationSensitivity": {
+        "full5M": {
+          "score": 68,
+          "shortLayerStreak": 3,
+          "exposedSlopeLayers": 248,
+          "midTopSurfaceSegCount": 721,
+          "issues": [
+            "stair_stepping",
+            "speed_banding",
+            "stringing_crossing",
+            "pinhole_flow",
+            "shallow_slope_top_exposure"
+          ]
+        },
+        "default800k": {
+          "score": 68,
+          "shortLayerStreak": 896,
+          "exposedSlopeLayers": 249,
+          "midTopSurfaceSegCount": 346,
+          "issues": [
+            "stair_stepping",
+            "speed_banding",
+            "stringing_crossing",
+            "pinhole_flow",
+            "shallow_slope_top_exposure"
+          ]
+        },
+        "dataset200k": {
+          "score": 68,
+          "shortLayerStreak": 995,
+          "exposedSlopeLayers": 241,
+          "midTopSurfaceSegCount": 60,
+          "issues": [
+            "stair_stepping",
+            "speed_banding",
+            "stringing_crossing",
+            "pinhole_flow",
+            "shallow_slope_top_exposure"
+          ]
+        }
+      },
+      "qualityReportDefault": {
+        "score": 68,
+        "grade": "fair",
+        "subScores": {
+          "glossAndSheen": 62,
+          "detailSharpness": 72,
+          "antiPitting": 44,
+          "antiStringing": 82,
+          "supportAndOverhang": 88,
+          "speedEfficiency": 80
+        },
+        "geometryClass": "organic_curved",
+        "issues": [
+          {
+            "id": "stair_stepping",
+            "severity": "high",
+            "penalty": 16,
+            "patchCount": 2
+          },
+          {
+            "id": "speed_banding",
+            "severity": "medium",
+            "penalty": 10,
+            "patchCount": 2
+          },
+          {
+            "id": "stringing_crossing",
+            "severity": "high",
+            "penalty": 9,
+            "patchCount": 1
+          },
+          {
+            "id": "pinhole_flow",
+            "severity": "low",
+            "penalty": 7,
+            "patchCount": 1
+          },
+          {
+            "id": "shallow_slope_top_exposure",
+            "severity": "high",
+            "penalty": 16,
+            "patchCount": 7
+          }
+        ],
+        "balancedPatchCount": 31
+      }
+    },
+    {
+      "id": "jesus_sys_balanced_020",
+      "file": "uploads/slice-history/sl_1796847168774_78717d97.gcode.gz",
+      "sizeMB": 51.44,
+      "parseDefaultMs": 2902,
+      "heapDeltaMB": 348.1,
+      "metadata": {
+        "slicerName": "OrcaSlicer 2.3.0 on 2026-12-09 at 20:12:01",
+        "printerBrand": "anycubic",
+        "printerModel": "kobra-x",
+        "materialCode": "PLA",
+        "nozzleMm": 0.4,
+        "layerHeightMm": 0.2,
+        "nozzleTempC": 220,
+        "bedTempC": 60,
+        "outerWallSpeedMmS": 60,
+        "estimatedSec": 18274,
+        "filamentGrams": 116.98,
+        "layerCountMeta": 1000,
+        "gcodeFlavor": "marlin2",
+        "flowRatio": 0.98,
+        "wallLoops": 3,
+        "zHop": 0,
+        "zHopTypes": "Spiral Lift",
+        "retractLen": 1,
+        "filamentRetractLen": 1.3
+      },
+      "workerParseGcodeStats": {
+        "estimatedSec": 18274,
+        "filamentGrams": 117,
+        "filamentMeters": 39.22,
+        "perFilamentGrams": [
+          116.98
+        ],
+        "toolchangeCount": 0,
+        "layerCount": 2000
+      },
+      "validator": {
+        "safe": true,
+        "violations": [],
+        "maxNozzleTemp": 0,
+        "maxBedTemp": 0,
+        "boundsMm": {
+          "minX": 10,
+          "maxX": 165,
+          "minY": 68.3,
+          "maxY": 245,
+          "maxZ": 210
+        }
+      },
+      "layerBreakdownFull": {
+        "parsedTotalLayers": 1000,
+        "objectLayers": 1000,
+        "supportOnlyLayers": 0,
+        "totalSegmentsFull": 1664565,
+        "totalSegmentsDefault800k": 555520,
+        "totalSegments200k": 185817,
+        "sizeMmFull": {
+          "x": 70,
+          "y": 94.9,
+          "z": 200
+        },
+        "totalGramsParsed": 117.01,
+        "supportGramsParsed": 18.06,
+        "supportMassRatio": 0.1543,
+        "supportSegmentRatioFull": 0.1938,
+        "flowRangeFull": {
+          "min": 0,
+          "max": 13
+        }
+      },
+      "decimationSensitivity": {
+        "full5M": {
+          "score": 83,
+          "shortLayerStreak": 2,
+          "exposedSlopeLayers": 246,
+          "midTopSurfaceSegCount": 1222,
+          "issues": [
+            "stair_stepping",
+            "pinhole_flow",
+            "shallow_slope_top_exposure"
+          ]
+        },
+        "default800k": {
+          "score": 83,
+          "shortLayerStreak": 549,
+          "exposedSlopeLayers": 248,
+          "midTopSurfaceSegCount": 406,
+          "issues": [
+            "stair_stepping",
+            "pinhole_flow",
+            "shallow_slope_top_exposure"
+          ]
+        },
+        "dataset200k": {
+          "score": 83,
+          "shortLayerStreak": 995,
+          "exposedSlopeLayers": 244,
+          "midTopSurfaceSegCount": 136,
+          "issues": [
+            "stair_stepping",
+            "pinhole_flow",
+            "shallow_slope_top_exposure"
+          ]
+        }
+      },
+      "qualityReportDefault": {
+        "score": 83,
+        "grade": "good",
+        "subScores": {
+          "glossAndSheen": 80,
+          "detailSharpness": 72,
+          "antiPitting": 90,
+          "antiStringing": 80,
+          "supportAndOverhang": 98,
+          "speedEfficiency": 82
+        },
+        "geometryClass": "organic_curved",
+        "issues": [
+          {
+            "id": "stair_stepping",
+            "severity": "medium",
+            "penalty": 9,
+            "patchCount": 1
+          },
+          {
+            "id": "pinhole_flow",
+            "severity": "low",
+            "penalty": 7,
+            "patchCount": 1
+          },
+          {
+            "id": "shallow_slope_top_exposure",
+            "severity": "high",
+            "penalty": 16,
+            "patchCount": 1
+          }
+        ],
+        "balancedPatchCount": 10
+      }
+    },
+    {
+      "id": "jesus_sys_ultrafine_016",
+      "file": "uploads/slice-history/sl_1796847834753_999805e4.gcode.gz",
+      "sizeMB": 66.54,
+      "parseDefaultMs": 3563,
+      "heapDeltaMB": 427.9,
+      "metadata": {
+        "slicerName": "OrcaSlicer 2.3.0 on 2026-12-09 at 20:23:42",
+        "printerBrand": "anycubic",
+        "printerModel": "kobra-x",
+        "materialCode": "PLA",
+        "nozzleMm": 0.4,
+        "layerHeightMm": 0.16,
+        "nozzleTempC": 220,
+        "bedTempC": 60,
+        "outerWallSpeedMmS": 60,
+        "estimatedSec": 23291,
+        "filamentGrams": 122.79,
+        "layerCountMeta": 1250,
+        "gcodeFlavor": "marlin2",
+        "flowRatio": 0.98,
+        "wallLoops": 3,
+        "zHop": 0,
+        "zHopTypes": "Spiral Lift",
+        "retractLen": 1,
+        "filamentRetractLen": 1.3
+      },
+      "workerParseGcodeStats": {
+        "estimatedSec": 23291,
+        "filamentGrams": 122.8,
+        "filamentMeters": 41.17,
+        "perFilamentGrams": [
+          122.79
+        ],
+        "toolchangeCount": 0,
+        "layerCount": 2500
+      },
+      "validator": {
+        "safe": true,
+        "violations": [],
+        "maxNozzleTemp": 0,
+        "maxBedTemp": 0,
+        "boundsMm": {
+          "minX": 10,
+          "maxX": 182,
+          "minY": 90.6,
+          "maxY": 245,
+          "maxZ": 210
+        }
+      },
+      "layerBreakdownFull": {
+        "parsedTotalLayers": 1250,
+        "objectLayers": 1250,
+        "supportOnlyLayers": 0,
+        "totalSegmentsFull": 2142999,
+        "totalSegmentsDefault800k": 715189,
+        "totalSegments200k": 179740,
+        "sizeMmFull": {
+          "x": 112.2,
+          "y": 72.6,
+          "z": 200
+        },
+        "totalGramsParsed": 122.79,
+        "supportGramsParsed": 20.56,
+        "supportMassRatio": 0.1674,
+        "supportSegmentRatioFull": 0.2069,
+        "flowRangeFull": {
+          "min": 0,
+          "max": 13
+        }
+      },
+      "decimationSensitivity": {
+        "full5M": {
+          "score": 84,
+          "shortLayerStreak": 3,
+          "exposedSlopeLayers": 371,
+          "midTopSurfaceSegCount": 1134,
+          "issues": [
+            "pinhole_flow"
+          ]
+        },
+        "default800k": {
+          "score": 84,
+          "shortLayerStreak": 697,
+          "exposedSlopeLayers": 371,
+          "midTopSurfaceSegCount": 378,
+          "issues": [
+            "pinhole_flow"
+          ]
+        },
+        "dataset200k": {
+          "score": 86,
+          "shortLayerStreak": 1244,
+          "exposedSlopeLayers": 357,
+          "midTopSurfaceSegCount": 91,
+          "issues": [
+            "pinhole_flow"
+          ]
+        }
+      },
+      "qualityReportDefault": {
+        "score": 84,
+        "grade": "good",
+        "subScores": {
+          "glossAndSheen": 80,
+          "detailSharpness": 92,
+          "antiPitting": 82,
+          "antiStringing": 80,
+          "supportAndOverhang": 98,
+          "speedEfficiency": 74
+        },
+        "geometryClass": "organic_curved",
+        "issues": [
+          {
+            "id": "pinhole_flow",
+            "severity": "low",
+            "penalty": 7,
+            "patchCount": 1
+          }
+        ],
+        "balancedPatchCount": 11
+      }
+    },
+    {
+      "id": "jesus_gpt_opt_v1_020",
+      "file": "gpt-opt-v1/GPT-OPT-V1_KOBRA-X_jesus-in-prayer_PLA_0.2mm.gcode",
+      "sizeMB": 83.78,
+      "parseDefaultMs": 4557,
+      "heapDeltaMB": 423.5,
+      "metadata": {
+        "slicerName": "OrcaSlicer 2.3.0 on 2026-12-10 at 03:55:36",
+        "printerBrand": "anycubic",
+        "printerModel": "kobra-x",
+        "materialCode": "PLA",
+        "nozzleMm": 0.4,
+        "layerHeightMm": 0.2,
+        "nozzleTempC": 215,
+        "bedTempC": 60,
+        "outerWallSpeedMmS": 85,
+        "estimatedSec": 20262,
+        "filamentGrams": 111.47,
+        "layerCountMeta": 1432,
+        "gcodeFlavor": "marlin2",
+        "flowRatio": 0.96,
+        "wallLoops": 2,
+        "zHop": 0.4,
+        "zHopTypes": "Slope Lift",
+        "retractLen": 0.8,
+        "filamentRetractLen": 0.8
+      },
+      "workerParseGcodeStats": {
+        "estimatedSec": 20262,
+        "filamentGrams": 111.5,
+        "filamentMeters": 37.37,
+        "perFilamentGrams": [
+          111.47
+        ],
+        "toolchangeCount": 0,
+        "layerCount": 2864
+      },
+      "validator": {
+        "safe": true,
+        "violations": [],
+        "maxNozzleTemp": 215,
+        "maxBedTemp": 0,
+        "boundsMm": {
+          "minX": 10,
+          "maxX": 167.6,
+          "minY": 89.7,
+          "maxY": 245,
+          "maxZ": 210
+        }
+      },
+      "layerBreakdownFull": {
+        "parsedTotalLayers": 1405,
+        "objectLayers": 1000,
+        "supportOnlyLayers": 405,
+        "totalSegmentsFull": 2848256,
+        "totalSegmentsDefault800k": 713096,
+        "totalSegments200k": 191204,
+        "sizeMmFull": {
+          "x": 82.4,
+          "y": 79,
+          "z": 200
+        },
+        "totalGramsParsed": 111.47,
+        "supportGramsParsed": 31.1,
+        "supportMassRatio": 0.279,
+        "supportSegmentRatioFull": 0.5527,
+        "flowRangeFull": {
+          "min": 0,
+          "max": 11.8
+        }
+      },
+      "decimationSensitivity": {
+        "full5M": {
+          "score": 65,
+          "shortLayerStreak": 3,
+          "exposedSlopeLayers": 314,
+          "midTopSurfaceSegCount": 699,
+          "issues": [
+            "stair_stepping",
+            "speed_banding",
+            "stringing_crossing",
+            "pinhole_flow",
+            "shallow_slope_top_exposure"
+          ]
+        },
+        "default800k": {
+          "score": 65,
+          "shortLayerStreak": 850,
+          "exposedSlopeLayers": 316,
+          "midTopSurfaceSegCount": 135,
+          "issues": [
+            "stair_stepping",
+            "speed_banding",
+            "stringing_crossing",
+            "pinhole_flow",
+            "shallow_slope_top_exposure"
+          ]
+        },
+        "dataset200k": {
+          "score": 73,
+          "shortLayerStreak": 1341,
+          "exposedSlopeLayers": 292,
+          "midTopSurfaceSegCount": 16,
+          "issues": [
+            "stair_stepping",
+            "speed_banding",
+            "stringing_crossing",
+            "pinhole_flow"
+          ]
+        }
+      },
+      "qualityReportDefault": {
+        "score": 65,
+        "grade": "fair",
+        "subScores": {
+          "glossAndSheen": 74,
+          "detailSharpness": 72,
+          "antiPitting": 34,
+          "antiStringing": 58,
+          "supportAndOverhang": 88,
+          "speedEfficiency": 80
+        },
+        "geometryClass": "organic_curved",
+        "issues": [
+          {
+            "id": "stair_stepping",
+            "severity": "high",
+            "penalty": 16,
+            "patchCount": 2
+          },
+          {
+            "id": "speed_banding",
+            "severity": "medium",
+            "penalty": 10,
+            "patchCount": 1
+          },
+          {
+            "id": "stringing_crossing",
+            "severity": "high",
+            "penalty": 9,
+            "patchCount": 3
+          },
+          {
+            "id": "pinhole_flow",
+            "severity": "high",
+            "penalty": 7,
+            "patchCount": 3
+          },
+          {
+            "id": "shallow_slope_top_exposure",
+            "severity": "high",
+            "penalty": 16,
+            "patchCount": 7
+          }
+        ],
+        "balancedPatchCount": 37
+      }
+    }
+  ]
+}

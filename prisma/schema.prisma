@@ -10,6 +10,8 @@ datasource db {
 enum PrinterBrand {
   elegoo
   anycubic
+  bambu
+  flashforge
 }
 
 enum PrinterMode {
@@ -50,8 +52,15 @@ enum OrderStatus {
   paid
   queued
   printing
+  qc
   completed
   cancelled
+}
+
+enum PrintRiskLevel {
+  auto_ready
+  auto_support
+  needs_review
 }
 
 enum UserRole {
@@ -67,50 +76,127 @@ enum RentalStatus {
   revoked
 }
 
-model Printer {
-  id                   String       @id @default(cuid())
-  name                 String       @db.VarChar(80)
-  brand                PrinterBrand
-  model                String       @db.VarChar(40)
-  ip                   String       @unique @db.VarChar(45)
-  /// AES-256-GCM encrypted JSON blob (access code, LAN token, etc.). Never returned in API responses.
-  credentialsEncrypted String?      @db.Text
-  serialNumber         String?      @db.VarChar(64)
-  cameraUrl            String?      @db.VarChar(255)
-  mode                 PrinterMode  @default(pool)
-  bedStatus            BedStatus    @default(unknown)
-  isEnabled            Boolean      @default(true)
-  createdAt            DateTime     @default(now())
-  updatedAt            DateTime     @updatedAt
+enum EjectionStage {
+  push_only
+  stage_1
+  stage_2
+}
 
-  jobs    PrintJob[]
-  events  PrinterEvent[]
-  rentals RentalSession[]
+enum DetachmentMode {
+  push
+  lift
+}
+
+enum CooldownType {
+  temperature
+  time
+}
+
+enum BedClearPolicy {
+  manual
+  camera_review
+  auto_after_eject
+}
+
+enum PrintLoopMode {
+  single_file
+  queue_cycle
+}
+
+model EjectionProfile {
+  id                   String         @id @default(cuid())
+  name                 String         @db.VarChar(120)
+  brand                String         @default("elegoo") @db.VarChar(32)
+  model                String         @default("cc1") @db.VarChar(48)
+  materialCode         String         @default("PLA") @db.VarChar(32)
+  stage                EjectionStage  @default(push_only)
+  detachmentMode       DetachmentMode @default(push)
+  isSystemDefault      Boolean        @default(false)
+  cooldownType         CooldownType   @default(temperature)
+  cooldownTargetTempC  Int            @default(30)
+  cooldownDurationSec  Int            @default(300)
+  naturalCooldownMin   Int            @default(0)
+  cooldownFansOff      Boolean        @default(false)
+  cooldownPlateLift    Boolean        @default(false)
+  pushHeightMm         Float          @default(4.0)
+  sweepConfigJson      Json
+  bedTempOverrideC     Int?
+  zOffsetMm            Float          @default(0)
+  bottomSurfaceFlow    Float          @default(0.97)
+  triggerCalibrationMm Float          @default(0)
+  notes                String?        @db.Text
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  printers Printer[]
+
+  @@unique([brand, model, name])
+  @@index([brand, model, materialCode])
+}
+
+model Printer {
+  id                       String          @id @default(cuid())
+  name                     String          @db.VarChar(80)
+  brand                    PrinterBrand
+  model                    String          @db.VarChar(40)
+  ip                       String          @unique @db.VarChar(45)
+  /// AES-256-GCM encrypted JSON blob (access code, LAN token, etc.). Never returned in API responses.
+  credentialsEncrypted     String?         @db.Text
+  serialNumber             String?         @db.VarChar(64)
+  cameraUrl                String?         @db.VarChar(255)
+  mode                     PrinterMode     @default(pool)
+  bedStatus                BedStatus       @default(unknown)
+  isEnabled                Boolean         @default(true)
+  /// Optional Admin hardware limit overrides (build volume, travel envelope, max temps, motion limits).
+  hardwareSpecs            Json?
+  autoEjectEnabled         Boolean         @default(false)
+  ejectionProfileId        String?
+  bedClearPolicy           BedClearPolicy  @default(manual)
+  bedVisionCalibrationJson Json?
+  createdAt                DateTime        @default(now())
+  updatedAt                DateTime        @updatedAt
+
+  ejectionProfile EjectionProfile?    @relation(fields: [ejectionProfileId], references: [id], onDelete: SetNull)
+  jobs            PrintJob[]
+  events          PrinterEvent[]
+  rentals         RentalSession[]
+  sliceRecords    SliceRecord[]
+  calibrations    CalibrationRun[]
+  tunedProfiles   PrinterTunedProfile[]
+  spools          FilamentSpool[]
+  datasetSamples  PrintDatasetSample[]
 
   @@index([brand, model])
   @@index([mode, bedStatus])
   @@index([isEnabled])
+  @@index([ejectionProfileId])
 }
 
 model PrintJob {
-  id            String         @id @default(cuid())
-  printerId     String?
-  filename      String         @db.VarChar(255)
-  storagePath   String?        @db.VarChar(512)
-  status        PrintJobStatus @default(queued)
-  priority      Int            @default(0)
-  estimatedSec  Int?
-  filamentGrams Float?
-  errorMessage  String?        @db.VarChar(512)
-  startedAt     DateTime?
-  finishedAt    DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  id                String         @id @default(cuid())
+  printerId         String?
+  filename          String         @db.VarChar(255)
+  storagePath       String?        @db.VarChar(512)
+  status            PrintJobStatus @default(queued)
+  priority          Int            @default(0)
+  estimatedSec      Int?
+  filamentGrams     Float?
+  errorMessage      String?        @db.VarChar(512)
+  loopTarget        Int            @default(1)
+  loopCompleted     Int            @default(0)
+  loopMode          PrintLoopMode  @default(single_file)
+  ejectionProfileId String?
+  loopGroupId       String?        @db.VarChar(64)
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
 
   printer Printer? @relation(fields: [printerId], references: [id], onDelete: SetNull)
 
   @@index([printerId, status, priority(sort: Desc), createdAt(sort: Asc)])
   @@index([status, createdAt(sort: Asc)])
+  @@index([loopGroupId])
 }
 
 model PrinterEvent {
@@ -152,9 +238,18 @@ model PrintOrder {
   customerEmail  String        @db.VarChar(160)
   customerPhone  String?       @db.VarChar(32)
   filename       String        @db.VarChar(255)
+  stlStoragePath String?       @db.VarChar(512)
+  bboxXMm        Float?
+  bboxYMm        Float?
+  bboxZMm        Float?
   materialId     String
-  quantity       Int           @default(1)
-  priority       OrderPriority @default(normal)
+  quantity       Int            @default(1)
+  priority       OrderPriority  @default(normal)
+  presetCode     String         @default("standard") @db.VarChar(24)
+  riskLevel      PrintRiskLevel @default(auto_ready)
+  needsSupport   Boolean        @default(false)
+  needsBrim      Boolean        @default(false)
+  dfmReport      Json?
   estimatedGrams Float
   estimatedSec   Int
   unitPriceVnd   Int
@@ -208,4 +303,498 @@ model RentalSession {
 
   @@index([renterId, status, endsAt])
   @@index([printerId, status, endsAt])
+}
+
+model SliceRecord {
+  id              String   @id @default(cuid())
+  printerId       String?
+  printerName     String   @db.VarChar(80)
+  printerBrand    String   @db.VarChar(32)
+  printerModel    String   @db.VarChar(48)
+  filename        String   @db.VarChar(255)
+  storagePath     String   @db.VarChar(512)
+  thumbnailBase64 String?  @db.Text
+  materialCode    String   @default("PLA") @db.VarChar(24)
+  layerHeightMm   Float    @default(0.2)
+  estimatedSec    Int      @default(0)
+  filamentGrams   Float    @default(0)
+  filamentMeters  Float    @default(0)
+  layerCount      Int      @default(0)
+  qualityScore    Int?
+  settingsJson    Json?
+  createdAt       DateTime @default(now())
+
+  printer Printer? @relation(fields: [printerId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([printerId, createdAt(sort: Desc)])
+}
+
+model CalibrationRun {
+  id                String   @id @default(cuid())
+  printerId         String
+  materialCode      String   @default("PLA") @db.VarChar(24)
+  testType          String   @db.VarChar(48)
+  status            String   @default("created") @db.VarChar(24)
+  filename          String?  @db.VarChar(255)
+  gcodeStoragePath  String?  @db.VarChar(512)
+  testParamsJson    Json?
+  winningValuesJson Json?
+  evaluatorNotes    String?  @db.Text
+  evaluationPhotos  Json?
+  appliedToProfile  Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  printer Printer @relation(fields: [printerId], references: [id], onDelete: Cascade)
+
+  @@index([printerId, materialCode, createdAt(sort: Desc)])
+}
+
+model PrinterTunedProfile {
+  id                  String   @id @default(cuid())
+  printerId           String
+  materialCode        String   @default("PLA") @db.VarChar(24)
+  nozzleDiameterMm    Float?
+  filamentId          String?  @db.VarChar(80)
+  filamentBrand       String?  @db.VarChar(80)
+  materialVariant     String?  @db.VarChar(48)
+  optimalNozzleTemp   Int?
+  optimalBedTemp      Int?
+  optimalFlowRatio    Float?
+  optimalTopFlowRatio Float?
+  optimalPaK          Float?
+  optimalRetractLen   Float?
+  optimalRetractSpeed Int?
+  optimalOuterSpeed   Int?
+  optimalOuterAccel   Int?
+  optimalJerk         Int?
+  notes               String?  @db.Text
+  verifiedAt          DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  printer Printer @relation(fields: [printerId], references: [id], onDelete: Cascade)
+
+  @@unique([printerId, materialCode])
+  @@index([printerId])
+}
+
+model FilamentSpool {
+  id                String   @id @default(cuid())
+  name              String   @db.VarChar(120)
+  brand             String   @default("") @db.VarChar(80)
+  materialCode      String   @default("PLA") @db.VarChar(32)
+  colorHex          String   @default("#1677ff") @db.VarChar(16)
+  initialGrams      Float    @default(1000)
+  remainingGrams    Float    @default(1000)
+  costVndPerKg      Int      @default(350000)
+  assignedPrinterId String?
+  assignedSlot      Int?
+  notes             String?  @db.VarChar(400)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  printer Printer? @relation(fields: [assignedPrinterId], references: [id], onDelete: SetNull)
+
+  @@index([materialCode])
+  @@index([assignedPrinterId, assignedSlot])
+}
+
+enum CustomProfileScope {
+  machine
+  filament
+  process
+}
+
+enum DatasetSampleSource {
+  system_sliced
+  customer_gcode
+  manual_import
+}
+
+enum DatasetSampleStatus {
+  draft
+  reviewed
+  discarded
+}
+
+enum DatasetOutcome {
+  unreviewed
+  pass
+  minor_issues
+  fail
+}
+
+enum DatasetMediaKind {
+  photo
+  video
+  gcode
+  threemf
+  stl
+}
+
+enum DatasetMediaAngle {
+  overall
+  top_surface
+  overhang
+  seam
+  first_layer
+  defect_closeup
+  timelapse
+  camera_auto
+  other
+}
+
+enum AnnotationAuthorType {
+  qc
+  operator
+  customer
+  community
+  ai_vision
+}
+
+enum AiVerificationStatus {
+  unreviewed
+  agreed
+  edited
+  rejected
+}
+
+enum KnowledgeEntryType {
+  community_preset
+  video_guide
+  tip_advice
+  troubleshooting
+}
+
+enum KnowledgeTrustLevel {
+  unverified
+  community
+  factory_verified
+}
+
+enum KnowledgeCategoryV2 {
+  hardware_constraint
+  material_property
+  parameter_semantics
+  defect_diagnosis
+  parameter_relationship
+  configuration_strategy
+  experimental_observation
+}
+
+enum KnowledgeLifecycleStatus {
+  imported
+  extracted
+  pending_review
+  unverified
+  evidence_backed
+  experimental
+  empirical_verified
+  production_eligible
+  disputed
+  deprecated
+}
+
+enum KnowledgeEvidenceType {
+  manufacturer_documentation
+  creator_claim
+  physical_print_observation
+  before_after_comparison
+  controlled_experiment
+  independent_replication
+  virtual_slicing_evidence
+  internal_physical_verification
+}
+
+enum ExperimentDatasetSplit {
+  development
+  validation
+  held_out
+}
+
+enum PhysicalQcStatusEnum {
+  PASS
+  FAIL
+  PARTIAL
+  UNKNOWN
+}
+
+enum AgentKeyScope {
+  read_only
+  vision_annotator
+  advisor
+}
+
+model CustomPrintProfile {
+  id           String             @id @default(cuid())
+  scope        CustomProfileScope
+  name         String             @db.VarChar(120)
+  brand        String             @default("elegoo") @db.VarChar(32)
+  model        String             @default("") @db.VarChar(48)
+  materialCode String?            @db.VarChar(32)
+  basePreset   String?            @db.VarChar(120)
+  source       String             @default("user") @db.VarChar(32)
+  valuesJson   Json
+  notes        String?            @db.Text
+  createdById  String?            @db.VarChar(64)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@unique([scope, name])
+  @@index([scope, brand, model])
+}
+
+model PrintDatasetSample {
+  id                   String              @id @default(cuid())
+  title                String              @db.VarChar(200)
+  sourceType           DatasetSampleSource @default(system_sliced)
+  status               DatasetSampleStatus @default(draft)
+  outcome              DatasetOutcome      @default(unreviewed)
+  printerId            String?
+  printerName          String              @default("") @db.VarChar(80)
+  printerBrand         String              @default("elegoo") @db.VarChar(32)
+  printerModel         String              @default("cc1") @db.VarChar(48)
+  nozzleMm             Float               @default(0.4)
+  materialCode         String              @default("PLA") @db.VarChar(32)
+  filamentBrand        String              @default("") @db.VarChar(80)
+  bedType              String              @default("") @db.VarChar(48)
+  layerHeightMm        Float?
+  nozzleTempC          Int?
+  bedTempC             Int?
+  outerWallSpeedMmS    Int?
+  estimatedSec         Int?
+  filamentGrams        Float?
+  analyzerScore        Int?
+  printJobId           String?             @unique @db.VarChar(64)
+  sliceRecordId        String?             @db.VarChar(64)
+  orderId              String?             @db.VarChar(64)
+  gcodeFilename        String?             @db.VarChar(255)
+  gcodeStoragePath     String?             @db.VarChar(512)
+  gcodeSha256          String?             @db.VarChar(64)
+  effectiveConfigJson  Json?
+  featureVectorJson    Json?
+  telemetrySummaryJson Json?
+  reviewedAt           DateTime?
+  discardedAt          DateTime?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  printer     Printer?            @relation(fields: [printerId], references: [id], onDelete: SetNull)
+  media       DatasetMedia[]
+  annotations DatasetAnnotation[]
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([printerBrand, printerModel, materialCode, outcome])
+  @@index([gcodeSha256])
+  @@index([printerId, createdAt(sort: Desc)])
+}
+
+model DatasetMedia {
+  id          String            @id @default(cuid())
+  sampleId    String
+  kind        DatasetMediaKind  @default(photo)
+  angleTag    DatasetMediaAngle @default(overall)
+  filename    String            @db.VarChar(255)
+  storagePath String            @db.VarChar(512)
+  mimeType    String            @db.VarChar(96)
+  sizeBytes   Int               @default(0)
+  caption     String?           @db.VarChar(400)
+  createdAt   DateTime          @default(now())
+
+  sample PrintDatasetSample @relation(fields: [sampleId], references: [id], onDelete: Cascade)
+
+  @@index([sampleId, kind, createdAt(sort: Asc)])
+}
+
+model DatasetAnnotation {
+  id                   String               @id @default(cuid())
+  sampleId             String
+  authorType           AnnotationAuthorType @default(qc)
+  authorName           String               @default("") @db.VarChar(100)
+  defectTags           String[]             @default([])
+  observations         String               @db.Text
+  suspectedCauses      String?              @db.Text
+  recommendedChanges   String?              @db.Text
+  suggestedPatchesJson Json?
+  modelName            String?              @db.VarChar(80)
+  promptVersion        String?              @db.VarChar(32)
+  confidence           Float?
+  humanVerification    AiVerificationStatus @default(unreviewed)
+  verifiedNote         String?              @db.Text
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  sample PrintDatasetSample @relation(fields: [sampleId], references: [id], onDelete: Cascade)
+
+  @@index([sampleId, authorType, createdAt(sort: Desc)])
+  @@index([authorType, humanVerification])
+}
+
+model PrintKnowledgeEntry {
+  id                  String                   @id @default(cuid())
+  entryType           KnowledgeEntryType       @default(tip_advice)
+  knowledgeCategory   KnowledgeCategoryV2      @default(configuration_strategy)
+  title               String                   @db.VarChar(200)
+  summary             String                   @default("") @db.VarChar(500)
+  content             String                   @db.Text
+  sourceUrl           String?                  @db.VarChar(512)
+  authorCredit        String                   @default("") @db.VarChar(120)
+  mediaStoragePath    String?                  @db.VarChar(512)
+  mediaFilename       String?                  @db.VarChar(255)
+  mediaMimeType       String?                  @db.VarChar(96)
+  mediaSizeBytes      Int?
+  appliesToBrands     String[]                 @default([])
+  appliesToModels     String[]                 @default([])
+  appliesToMaterials  String[]                 @default([])
+  defectTags          String[]                 @default([])
+  geometryTags        String[]                 @default([])
+  applicabilityJson   Json?
+  exclusionsJson      Json?
+  interventionsJson   Json?
+  expectedEffectsJson Json?
+  parameterPatchJson  Json?
+  trustLevel          KnowledgeTrustLevel      @default(community)
+  evidenceType        KnowledgeEvidenceType    @default(creator_claim)
+  lifecycleStatus     KnowledgeLifecycleStatus @default(unverified)
+  confidence          Float?
+  version             Int                      @default(1)
+  supersedesId        String?                  @db.VarChar(64)
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+
+  evidences           KnowledgeEvidenceRecord[]
+  versionSnapshots    KnowledgeVersionSnapshot[]
+  relationships       KnowledgeRelationship[]
+
+  @@index([entryType, trustLevel, createdAt(sort: Desc)])
+  @@index([knowledgeCategory, lifecycleStatus])
+}
+
+model KnowledgeEvidenceRecord {
+  id                         String                @id @default(cuid())
+  knowledgeEntryId           String
+  evidenceType               KnowledgeEvidenceType @default(creator_claim)
+  sourceUrl                  String?               @db.VarChar(512)
+  authorCreator              String                @default("") @db.VarChar(120)
+  publicationDate            String?               @db.VarChar(32)
+  timestampOrLocation        String?               @db.VarChar(120)
+  extractedClaim             String                @db.Text
+  originalReportedConfigJson Json?
+  observedOutcome            String?               @db.Text
+  missingInformation         String[]              @default([])
+  extractionVersion          String                @default("2.0.0") @db.VarChar(32)
+  isIndependentReplication   Boolean               @default(false)
+  createdAt                  DateTime              @default(now())
+
+  knowledgeEntry PrintKnowledgeEntry @relation(fields: [knowledgeEntryId], references: [id], onDelete: Cascade)
+
+  @@index([knowledgeEntryId, evidenceType])
+}
+
+model KnowledgeRelationship {
+  id                 String   @id @default(cuid())
+  knowledgeEntryId   String?
+  defectTag          String   @db.VarChar(80)
+  possibleCause      String   @db.VarChar(200)
+  relevantParameter  String   @db.VarChar(120)
+  intervention       String   @db.Text
+  expectedEffect     String   @db.Text
+  tradeoff           String?  @db.Text
+  evidenceIds        String[] @default([])
+  confidence         Float?
+  createdAt          DateTime @default(now())
+
+  knowledgeEntry PrintKnowledgeEntry? @relation(fields: [knowledgeEntryId], references: [id], onDelete: SetNull)
+
+  @@index([defectTag, relevantParameter])
+  @@index([knowledgeEntryId])
+}
+
+model KnowledgeVersionSnapshot {
+  id               String   @id @default(cuid())
+  knowledgeEntryId String
+  version          Int
+  snapshotJson     Json
+  changeReason     String   @db.VarChar(400)
+  authorId         String?  @db.VarChar(80)
+  publishedAt      DateTime @default(now())
+
+  knowledgeEntry PrintKnowledgeEntry @relation(fields: [knowledgeEntryId], references: [id], onDelete: Cascade)
+
+  @@unique([knowledgeEntryId, version])
+  @@index([knowledgeEntryId, version(sort: Desc)])
+}
+
+model VirtualExperimentRecord {
+  id                       String                 @id @default(cuid())
+  batchId                  String?                @db.VarChar(64)
+  modelId                  String?                @db.VarChar(80)
+  modelHash                String                 @db.VarChar(64)
+  modelFamily              String                 @db.VarChar(80)
+  modelLicense             String?                @db.VarChar(120)
+  modelSource              String?                @db.VarChar(255)
+  datasetSplit             ExperimentDatasetSplit @default(development)
+  geometryFeatureJson      Json
+  printContextJson         Json
+  baselineConfigJson       Json
+  requestedConfigJson      Json
+  effectiveConfigJson      Json?
+  candidateProposalJson    Json?
+  parentCandidateId        String?                @db.VarChar(64)
+  candidateHash            String                 @db.VarChar(64)
+  reproducibilityKey       String                 @unique @db.VarChar(64)
+  engineVersion            String                 @db.VarChar(48)
+  analyzerVersion          String                 @db.VarChar(32)
+  optimizerVersion         String                 @db.VarChar(32)
+  knowledgeSnapshotVersion String                 @db.VarChar(64)
+  retrievalVersion         String?                @db.VarChar(32)
+  aiModelVersion           String?                @db.VarChar(64)
+  randomSeed               Int?
+  gcodeArtifactPath        String?                @db.VarChar(512)
+  gcodeSha256              String?                @db.VarChar(64)
+  normalizedToolpathHash   String?                @db.VarChar(64)
+  measurementReportJson    Json?
+  evaluationReportJson     Json?
+  validationResultJson     Json?
+  sliceFailureReason       String?                @db.Text
+  executionDurationMs      Int                    @default(0)
+  resourceUsageJson        Json?
+  physicalQcStatus         PhysicalQcStatusEnum   @default(UNKNOWN)
+  createdAt                DateTime               @default(now())
+
+  @@index([modelHash, datasetSplit])
+  @@index([modelFamily, datasetSplit])
+  @@index([batchId, createdAt(sort: Desc)])
+  @@index([gcodeSha256])
+}
+
+model AgentApiKey {
+  id         String        @id @default(cuid())
+  name       String        @db.VarChar(100)
+  keyPrefix  String        @db.VarChar(24)
+  keyHash    String        @unique @db.VarChar(64)
+  scope      AgentKeyScope @default(read_only)
+  isActive   Boolean       @default(true)
+  lastUsedAt DateTime?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@index([isActive])
+}
+
+model AgentToolAuditLog {
+  id           String   @id @default(cuid())
+  toolName     String   @db.VarChar(80)
+  actorType    String   @db.VarChar(24)
+  actorId      String   @db.VarChar(100)
+  argsJson     Json?
+  ok           Boolean  @default(true)
+  executionMs  Int      @default(0)
+  truncated    Boolean  @default(false)
+  errorMessage String?  @db.VarChar(500)
+  createdAt    DateTime @default(now())
+
+  @@index([toolName, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
 }

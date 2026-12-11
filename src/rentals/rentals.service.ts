@@ -1,12 +1,8 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
-import { PrismaService } from '../database/prisma.service';
+import { resolvePrinterHardwareSpecs } from '../adapters/core/printer-specs';
 import type { AuthTokenPayload } from '../auth/token.util';
+import { PrismaService } from '../database/prisma.service';
 import { RentalPolicyService } from './rental-policy.service';
 
 const createRentalSchema = z.object({
@@ -57,8 +53,14 @@ export class RentalsService {
 
     return this.prisma.$transaction(async (tx) => {
       const [printer, renter, overlap] = await Promise.all([
-        tx.printer.findUnique({ where: { id: dto.printerId }, select: { id: true, name: true } }),
-        tx.user.findUnique({ where: { id: dto.renterId }, select: { id: true, isActive: true } }),
+        tx.printer.findUnique({
+          where: { id: dto.printerId },
+          select: { id: true, name: true, brand: true, model: true, hardwareSpecs: true },
+        }),
+        tx.user.findUnique({
+          where: { id: dto.renterId },
+          select: { id: true, isActive: true, role: true },
+        }),
         tx.rentalSession.findFirst({
           where: {
             printerId: dto.printerId,
@@ -71,9 +73,23 @@ export class RentalsService {
       ]);
 
       if (!printer) throw new NotFoundException(`Printer ${dto.printerId} not found`);
-      if (!renter || !renter.isActive) throw new NotFoundException(`Active renter ${dto.renterId} not found`);
+      if (!renter?.isActive || renter.role !== 'renter') {
+        throw new NotFoundException(`Active customer renter ${dto.renterId} not found`);
+      }
       if (overlap) {
         throw new ConflictException(`Printer ${printer.name} already has an overlapping rental session`);
+      }
+
+      const specs = resolvePrinterHardwareSpecs(printer.brand, printer.model, null, printer.hardwareSpecs);
+      if (dto.maxNozzleTemp > specs.thermalLimits.maxNozzleTemp) {
+        throw new BadRequestException(
+          `Rental maxNozzleTemp (${dto.maxNozzleTemp}°C) exceeds printer hardware limit (${specs.thermalLimits.maxNozzleTemp}°C)`,
+        );
+      }
+      if (dto.maxBedTemp > specs.thermalLimits.maxBedTemp) {
+        throw new BadRequestException(
+          `Rental maxBedTemp (${dto.maxBedTemp}°C) exceeds printer hardware limit (${specs.thermalLimits.maxBedTemp}°C)`,
+        );
       }
 
       const session = await tx.rentalSession.create({

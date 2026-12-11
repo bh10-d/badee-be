@@ -46,14 +46,13 @@ describe('Rental Hardware Safety Policy Filter', () => {
   it('enforces maxNozzleTemp and maxBedTemp caps when temperature control is enabled', () => {
     const withTemp = { ...baseSession, allowTempControl: true };
     expect(
-      evaluateRentalCommandPolicy(withTemp, { action: 'temperature', nozzle: 240, bed: 80 }, NOW)
-        .allowed,
+      evaluateRentalCommandPolicy(withTemp, { action: 'temperature', nozzle: 240, bed: 80 }, NOW).allowed,
     ).toBe(true);
-    expect(
-      evaluateRentalCommandPolicy(withTemp, { action: 'temperature', nozzle: 280 }, NOW).allowed,
-    ).toBe(false);
-    expect(
-      evaluateRentalCommandPolicy(withTemp, { action: 'temperature', bed: 105 }, NOW).allowed,
-    ).toBe(false);
+    expect(evaluateRentalCommandPolicy(withTemp, { action: 'temperature', nozzle: 280 }, NOW).allowed).toBe(
+      false,
+    );
+    expect(evaluateRentalCommandPolicy(withTemp, { action: 'temperature', bed: 105 }, NOW).allowed).toBe(
+      false,
+    );
   });
 });

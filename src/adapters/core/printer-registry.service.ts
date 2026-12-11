@@ -1,16 +1,13 @@
-import {
-  Injectable,
-  Logger,
-  type OnModuleDestroy,
-  type OnModuleInit,
-} from '@nestjs/common';
-import { EventEmitter } from 'events';
+import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type { Printer } from '@prisma/client';
-import { PrismaService } from '../../database/prisma.service';
-import { getEnv } from '../../config/env';
+import { EventEmitter } from 'events';
 import { decryptCredentials } from '../../common/crypto.util';
-import { ElegooAdapter } from '../elegoo/elegoo.adapter';
+import { getEnv } from '../../config/env';
+import { PrismaService } from '../../database/prisma.service';
 import { AnycubicAdapter } from '../anycubic/anycubic.adapter';
+import { BambuAdapter } from '../bambu/bambu.adapter';
+import { ElegooAdapter } from '../elegoo/elegoo.adapter';
+import { FlashForgeAdapter } from '../flashforge/flashforge.adapter';
 import type {
   DriverEvent,
   IBrandAdapter,
@@ -29,10 +26,14 @@ export class PrinterRegistryService extends EventEmitter implements OnModuleInit
     private readonly prisma: PrismaService,
     elegoo: ElegooAdapter,
     anycubic: AnycubicAdapter,
+    bambu: BambuAdapter,
+    flashforge: FlashForgeAdapter,
   ) {
     super();
     this.adapters.set(elegoo.brand, elegoo);
     this.adapters.set(anycubic.brand, anycubic);
+    this.adapters.set(bambu.brand, bambu);
+    this.adapters.set(flashforge.brand, flashforge);
   }
 
   getSupportedCatalog(): Record<PrinterBrand, readonly string[]> {
@@ -45,7 +46,7 @@ export class PrinterRegistryService extends EventEmitter implements OnModuleInit
 
   isSupported(brand: PrinterBrand, model: string): boolean {
     const adapter = this.adapters.get(brand);
-    return Boolean(adapter && adapter.supportedModels.includes(model.toLowerCase()));
+    return Boolean(adapter?.supportedModels.includes(model.toLowerCase()));
   }
 
   async onModuleInit(): Promise<void> {
@@ -79,14 +80,9 @@ export class PrinterRegistryService extends EventEmitter implements OnModuleInit
 
     let credentials: Record<string, unknown> = {};
     try {
-      credentials = decryptCredentials(
-        printer.credentialsEncrypted,
-        getEnv().CREDENTIALS_ENCRYPTION_KEY,
-      );
+      credentials = decryptCredentials(printer.credentialsEncrypted, getEnv().CREDENTIALS_ENCRYPTION_KEY);
     } catch (err) {
-      this.logger.error(
-        `Failed to decrypt credentials for printer ${printer.id}: ${(err as Error).message}`,
-      );
+      this.logger.error(`Failed to decrypt credentials for printer ${printer.id}: ${(err as Error).message}`);
       return;
     }
 
@@ -107,9 +103,7 @@ export class PrinterRegistryService extends EventEmitter implements OnModuleInit
     driver.on('sn', (sn: string) => {
       void this.prisma.printer
         .update({ where: { id: printer.id }, data: { serialNumber: sn } })
-        .catch((err: Error) =>
-          this.logger.warn(`Failed to persist SN for ${printer.id}: ${err.message}`),
-        );
+        .catch((err: Error) => this.logger.warn(`Failed to persist SN for ${printer.id}: ${err.message}`));
     });
 
     driver.on('event', (ev: DriverEvent) => {
@@ -124,9 +118,7 @@ export class PrinterRegistryService extends EventEmitter implements OnModuleInit
             payload: (ev.payload as object | undefined) ?? undefined,
           },
         })
-        .catch((err: Error) =>
-          this.logger.warn(`Failed to persist event for ${printer.id}: ${err.message}`),
-        );
+        .catch((err: Error) => this.logger.warn(`Failed to persist event for ${printer.id}: ${err.message}`));
     });
 
     this.drivers.set(printer.id, driver);

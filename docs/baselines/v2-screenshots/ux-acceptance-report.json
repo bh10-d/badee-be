@@ -1,0 +1,60 @@
+{
+  "capturedAt": "2026-12-11T16:07:27.383Z",
+  "uxChecks": {
+    "deep5Stl29CtxPlan": {
+      "newAttempts": "2.900",
+      "totalBudget": "2.900",
+      "stls": "5 mẫu",
+      "cells": "145 cells (145 chưa xong)",
+      "advOpen": false
+    },
+    "validationSplitPreview": "2 mẫu | 1.160",
+    "sawActiveWorkersLive": true,
+    "pausedAtAttempts": 6,
+    "finalLiveState": {
+      "workerState": "idle",
+      "networkIsolated": true,
+      "lifecycleCounters": {
+        "totalAttempts": 16,
+        "actualOrcaInvocations": 16,
+        "preSliceBlocked": 0,
+        "effective": 16,
+        "duplicate": 0,
+        "no_op": 0,
+        "safety_rejected": 0,
+        "slice_failure": 0,
+        "unsupported": 0,
+        "other": 0,
+        "ragEligible": 16,
+        "bySplit": {
+          "development": 16,
+          "validation": 0,
+          "held_out": 0
+        }
+      },
+      "contextsCount": 8,
+      "exportedArchives": [
+        {
+          "filename": "experiment-results-minimal-2026-12-11T16-08-52.zip",
+          "bytes": 210902,
+          "modifiedAt": "2026-12-11T16:08:40.834Z"
+        },
+        {
+          "filename": "experiment-results-minimal-2026-12-11T16-08-25.zip",
+          "bytes": 132857,
+          "modifiedAt": "2026-12-11T16:08:13.585Z"
+        }
+      ]
+    }
+  },
+  "screenshots": [
+    "E:\\hoctap\\Language\\Typescript\\print-farm\\elegoo-web\\backend\\docs\\baselines\\v2-screenshots\\v2-shot-01-model-selection.png",
+    "E:\\hoctap\\Language\\Typescript\\print-farm\\elegoo-web\\backend\\docs\\baselines\\v2-screenshots\\v2-shot-02-experiment-config.png",
+    "E:\\hoctap\\Language\\Typescript\\print-farm\\elegoo-web\\backend\\docs\\baselines\\v2-screenshots\\v2-shot-03-plan-preview.png",
+    "E:\\hoctap\\Language\\Typescript\\print-farm\\elegoo-web\\backend\\docs\\baselines\\v2-screenshots\\v2-shot-04-running-progress.png",
+    "E:\\hoctap\\Language\\Typescript\\print-farm\\elegoo-web\\backend\\docs\\baselines\\v2-screenshots\\v2-shot-05-worker-monitor.png",
+    "E:\\hoctap\\Language\\Typescript\\print-farm\\elegoo-web\\backend\\docs\\baselines\\v2-screenshots\\v2-shot-06-pausing-draining.png",
+    "E:\\hoctap\\Language\\Typescript\\print-farm\\elegoo-web\\backend\\docs\\baselines\\v2-screenshots\\v2-shot-07-exporting-minimal.png",
+    "E:\\hoctap\\Language\\Typescript\\print-farm\\elegoo-web\\backend\\docs\\baselines\\v2-screenshots\\v2-shot-08-completed-results.png"
+  ]
+}

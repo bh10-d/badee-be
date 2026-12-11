@@ -11,9 +11,17 @@ async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
 
   // Disable default 100kb global bodyParser so we can enforce route-scoped limits:
-  // 12MB only for G-code safety validation; strict 512KB for all other JSON APIs.
+  // 160MB on G-code/STL routes (supports 85MB+ raw G-code fixtures & 50MB+ base64 STL payloads without truncation); strict 512KB globally.
   const app = await NestFactory.create(AppModule, { bodyParser: false });
-  app.use('/api/printers/:id/validate-gcode', json({ limit: '12mb' }));
+  app.use('/api/printers/:id/validate-gcode', json({ limit: '160mb' }));
+  app.use('/api/printers/:id/upload-print', json({ limit: '160mb' }));
+  app.use('/api/queue', json({ limit: '160mb' }));
+  app.use('/api/orders/analyze-stl', json({ limit: '160mb' }));
+  app.use('/api/public/analyze-stl', json({ limit: '160mb' }));
+  app.use('/api/public/quotes', json({ limit: '160mb' }));
+  app.use('/api/slicer/jobs', json({ limit: '160mb' }));
+  app.use('/api/print-config/analyze-gcode', json({ limit: '160mb' }));
+  app.use('/api/farmloop', json({ limit: '160mb' }));
   app.use(json({ limit: '512kb' }));
   const httpAdapter = app.getHttpAdapter().getInstance();
   httpAdapter.disable?.('x-powered-by');

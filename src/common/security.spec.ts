@@ -37,9 +37,9 @@ describe('IPv4 & SSRF guards', () => {
     expect(validateCameraUrlForPrinter('http://192.168.1.150:8080/stream', '192.168.1.150')).toBe(
       'http://192.168.1.150:8080/stream',
     );
-    expect(() =>
-      validateCameraUrlForPrinter('http://169.254.169.254/latest', '192.168.1.150'),
-    ).toThrow(/must match/);
+    expect(() => validateCameraUrlForPrinter('http://169.254.169.254/latest', '192.168.1.150')).toThrow(
+      /must match/,
+    );
     expect(() =>
       validateCameraUrlForPrinter('http://admin:pass@192.168.1.150:8080/', '192.168.1.150'),
     ).toThrow(/credentials/);

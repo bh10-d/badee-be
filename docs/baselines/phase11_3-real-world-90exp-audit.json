@@ -1,0 +1,327 @@
+{
+  "zipPath": "experiment-results-minimal-2026-12-11T14-49-48.zip",
+  "zipBytes": 351718,
+  "checksumValid": true,
+  "manifestSummary": {
+    "batchStatus": "completed",
+    "isPartialExport": true,
+    "totals": {
+      "modelsTotal": 110,
+      "modelsCompleted": 110,
+      "experimentsTotal": 90,
+      "effectiveUniqueCount": 75,
+      "failuresAndExcludedCount": 15,
+      "retainedGcodeCount": 0,
+      "prunedGcodeCount": 90,
+      "deduplicatedConfigSnapshots": 90
+    },
+    "storageMetrics": {
+      "inputPackageBytes": 304944342,
+      "tempWorkspaceBytes": 701740275,
+      "localArtifactStoreBytes": 12802760,
+      "retainedGcodeBytes": 0
+    },
+    "completenessSummary": {
+      "effectiveTotal": 75,
+      "effectiveCompleteCount": 75,
+      "effectiveIncompleteCount": 0,
+      "ragEligibleCount": 0
+    },
+    "pinnedVersions": {
+      "engineVersion": "OrcaSlicer 2.3.0",
+      "analyzerVersion": "2.0.0",
+      "optimizerVersion": "2.2.0-adaptive",
+      "knowledgeSnapshotVersion": "kb_pg_snapshot_53_384e4b34d313",
+      "retrievalVersion": "offline-structured-keyword-v2"
+    },
+    "registryDigest": "4686db72be753770184e8d5bef4478fb59381c12179eed6393b9c082cea90295"
+  },
+  "verifiedFromArtifact": {
+    "modelsInCatalog": 110,
+    "modelStatusCounts": {
+      "completed": 15,
+      "paused": 1,
+      "pending": 94
+    },
+    "modelSplitCounts": {
+      "held_out": 28,
+      "development": 68,
+      "validation": 14
+    },
+    "distinctFamiliesInCatalog": 88,
+    "experimentsCommitted": 90,
+    "byLifecycle": {
+      "effective": 75,
+      "no_op": 15
+    },
+    "byContext": {
+      "bambu:a1:0.2:PETG": 46,
+      "bambu:a1:0.2:PLA": 44
+    },
+    "bySplit": {
+      "held_out": 90
+    },
+    "byFamilyExecuted": {
+      "fam_8faffb3658": 47,
+      "fam_cb7f5e78be": 43
+    },
+    "distinctModelsExecuted": 16,
+    "distinctFamiliesExecuted": 2,
+    "orcaInvokedTrue": 90,
+    "orcaInvokedFalse": 0,
+    "orcaInvokedMissing": 0,
+    "estimatedPrintTimesPresent": 90,
+    "effectiveCompleteCount": 75,
+    "ragEligibleCount": 0,
+    "firstRecordAt": "2026-12-11T13:57:19.345Z",
+    "lastRecordAt": "2026-12-11T14:45:34.511Z",
+    "wallSpanSec": 2895.2,
+    "effectiveThroughputExpPerMin": 1.87,
+    "executionDurationMs": {
+      "min": 1364,
+      "median": 7828,
+      "p90": 65836,
+      "max": 69957,
+      "sumSec": 2087.41
+    },
+    "gcodeParseDurationMs": {
+      "median": null
+    },
+    "ctxTiming": {
+      "bambu:a1:0.2:PETG": {
+        "count": 46,
+        "firstAt": "2026-12-11T13:57:19.345Z",
+        "lastAt": "2026-12-11T14:43:41.884Z",
+        "spanSec": 2782.5,
+        "medianGapMs": 10818,
+        "maxGapMs": 362731,
+        "sumExecMs": 1070610
+      },
+      "bambu:a1:0.2:PLA": {
+        "count": 44,
+        "firstAt": "2026-12-11T13:57:19.563Z",
+        "lastAt": "2026-12-11T14:45:34.511Z",
+        "spanSec": 2894.9,
+        "medianGapMs": 10752,
+        "maxGapMs": 377171,
+        "sumExecMs": 1016803
+      }
+    },
+    "configSnapshotsInZip": 90,
+    "danglingReferences": {
+      "counts": {
+        "baselineConfigHash": 0,
+        "requestedConfigHash": 0,
+        "resolvedConfigHash": 90,
+        "effectiveConfigHash": 0,
+        "printContextHash": 0,
+        "sceneSnapshotHash": 0,
+        "geometrySnapshotHash": 0
+      },
+      "distinctMissingHashes": {
+        "baselineConfigHash": [],
+        "requestedConfigHash": [],
+        "resolvedConfigHash": [
+          "348befb3bf405947c384a6c776db9e74b7d6e0e7201756d50429166558427e39",
+          "902de723fb2950f7d9c673f12f2874d714a7f6f747acdcd719ad7522ba299d61",
+          "d8df0f674df9f17d4f684ed61d7c0329230110cf12db22022b8b2fb564410880",
+          "097bcc0e13d2f5699d467687fb5539b7c7ccfd72ca5852c980d565628642de9a",
+          "4c55d66c6e929eb93a7da138a9bae2c2ff7420f1bdba7c8cd9cfae2a628588e4",
+          "895c8708227f0b0772959f021e694939a2383545be32ec410af9b78b10dc62e6",
+          "c1432c9603bb7295f5d037f809a314a4420a25b7b9b904ce433652c2283d6a70",
+          "4766c36c8712f003b41d1d833c176688ec996d7c45531851548d64e8776d846c"
+        ],
+        "effectiveConfigHash": [],
+        "printContextHash": [],
+        "sceneSnapshotHash": [],
+        "geometrySnapshotHash": []
+      }
+    },
+    "failuresCount": 0,
+    "artifactManifestCount": 90,
+    "paretoEntriesCount": 220,
+    "knowledgeEntriesReferenced": 9,
+    "first20ModelsInCatalogOrder": [
+      {
+        "idx": 0,
+        "modelId": "mdl_001_8faffb36",
+        "filename": "mdl_001_8faffb36__0.20mm-nozzle-0.40mm-walls-quickprint.stl",
+        "family": "fam_8faffb3658",
+        "split": "held_out",
+        "status": "completed",
+        "cands": 6
+      },
+      {
+        "idx": 1,
+        "modelId": "mdl_002_cb7f5e78",
+        "filename": "mdl_002_cb7f5e78__0.20mm-nozzle-0.40mm-walls.stl",
+        "family": "fam_cb7f5e78be",
+        "split": "held_out",
+        "status": "completed",
+        "cands": 6
+      },
+      {
+        "idx": 2,
+        "modelId": "mdl_003_871d5067",
+        "filename": "mdl_003_871d5067__0.25mm-nozzle-0.50mm-walls-quickprint.stl",
+        "family": "fam_8faffb3658",
+        "split": "held_out",
+        "status": "completed",
+        "cands": 6
+      },
+      {
+        "idx": 3,
+        "modelId": "mdl_004_1c7d5afb",
+        "filename": "mdl_004_1c7d5afb__0.25mm-nozzle-0.50mm-walls.stl",
+        "family": "fam_cb7f5e78be",
+        "split": "held_out",
+        "status": "completed",
+        "cands": 6
+      },
+      {
+        "idx": 4,
+        "modelId": "mdl_005_b4b1c021",
+        "filename": "mdl_005_b4b1c021__0.30mm-nozzle-0.60mm-walls-quickprint.stl",
+        "family": "fam_8faffb3658",
+        "split": "held_out",
+        "status": "completed",
+        "cands": 6
+      },
+      {
+        "idx": 5,
+        "modelId": "mdl_006_847f2162",
+        "filename": "mdl_006_847f2162__0.30mm-nozzle-0.60mm-walls.stl",
+        "family": "fam_cb7f5e78be",
+        "split": "held_out",
+        "status": "completed",
+        "cands": 6
+      },
+      {
+        "idx": 6,
+        "modelId": "mdl_007_15d93a44",
+        "filename": "mdl_007_15d93a44__0.40mm-nozzle-0.80mm-walls-quickprint.stl",
+        "family": "fam_8faffb3658",
+        "split": "held_out",
+        "status": "completed",
+        "cands": 6
+      },
+      {
+        "idx": 7,
+        "modelId": "mdl_008_fbced53d",
+        "filename": "mdl_008_fbced53d__0.40mm-nozzle-0.80mm-walls.stl",
+        "family": "fam_cb7f5e78be",
+        "split": "held_out",
+        "status": "completed",
+        "cands": 6
+      },
+      {
+        "idx": 8,
+        "modelId": "mdl_009_77890ad6",
+        "filename": "mdl_009_77890ad6__0.50mm-nozzle-1.00mm-walls-quickprint.stl",
+        "family": "fam_8faffb3658",
+        "split": "held_out",
+        "status": "completed",
+        "cands": 6
+      },
+      {
+        "idx": 9,
+        "modelId": "mdl_010_cf452e93",
+        "filename": "mdl_010_cf452e93__0.50mm-nozzle-1.00mm-walls.stl",
+        "family": "fam_cb7f5e78be",
+        "split": "held_out",
+        "status": "completed",
+        "cands": 6
+      },
+      {
+        "idx": 10,
+        "modelId": "mdl_011_789fa78c",
+        "filename": "mdl_011_789fa78c__0.60mm-nozzle-1.20mm-walls-quickprint.stl",
+        "family": "fam_8faffb3658",
+        "split": "held_out",
+        "status": "completed",
+        "cands": 6
+      },
+      {
+        "idx": 11,
+        "modelId": "mdl_012_399b59cf",
+        "filename": "mdl_012_399b59cf__0.60mm-nozzle-1.20mm-walls.stl",
+        "family": "fam_cb7f5e78be",
+        "split": "held_out",
+        "status": "completed",
+        "cands": 6
+      },
+      {
+        "idx": 12,
+        "modelId": "mdl_013_fc120aeb",
+        "filename": "mdl_013_fc120aeb__0.80mm-nozzle-1.60mm-walls-quickprint.stl",
+        "family": "fam_8faffb3658",
+        "split": "held_out",
+        "status": "completed",
+        "cands": 6
+      },
+      {
+        "idx": 13,
+        "modelId": "mdl_014_f61fc844",
+        "filename": "mdl_014_f61fc844__0.80mm-nozzle-1.60mm-walls.stl",
+        "family": "fam_cb7f5e78be",
+        "split": "held_out",
+        "status": "completed",
+        "cands": 6
+      },
+      {
+        "idx": 14,
+        "modelId": "mdl_015_d0daead9",
+        "filename": "mdl_015_d0daead9__1.00mm-nozzle-2.00mm-walls-quickprint.stl",
+        "family": "fam_8faffb3658",
+        "split": "held_out",
+        "status": "completed",
+        "cands": 5
+      },
+      {
+        "idx": 15,
+        "modelId": "mdl_016_c69c5dfb",
+        "filename": "mdl_016_c69c5dfb__1.00mm-nozzle-2.00mm-walls.stl",
+        "family": "fam_cb7f5e78be",
+        "split": "held_out",
+        "status": "paused",
+        "cands": 1
+      },
+      {
+        "idx": 16,
+        "modelId": "mdl_017_68f6ab55",
+        "filename": "mdl_017_68f6ab55__100x100 single layer.stl",
+        "family": "fam_68f6ab55f6",
+        "split": "development",
+        "status": "pending",
+        "cands": 0
+      },
+      {
+        "idx": 17,
+        "modelId": "mdl_018_d3409f02",
+        "filename": "mdl_018_d3409f02__100x50 45 degrees.stl",
+        "family": "fam_68f6ab55f6",
+        "split": "development",
+        "status": "pending",
+        "cands": 0
+      },
+      {
+        "idx": 18,
+        "modelId": "mdl_019_a0ad1c32",
+        "filename": "mdl_019_a0ad1c32__10xTempTower.stl",
+        "family": "fam_a0ad1c32c5",
+        "split": "development",
+        "status": "pending",
+        "cands": 0
+      },
+      {
+        "idx": 19,
+        "modelId": "mdl_020_67dffb85",
+        "filename": "mdl_020_67dffb85__20x30.stl",
+        "family": "fam_67dffb85c8",
+        "split": "development",
+        "status": "pending",
+        "cands": 0
+      }
+    ]
+  }
+}

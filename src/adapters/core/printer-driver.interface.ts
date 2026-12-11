@@ -1,6 +1,7 @@
 import type { EventEmitter } from 'events';
+import type { HardwareSpecsOverride } from './printer-specs';
 
-export type PrinterBrand = 'elegoo' | 'anycubic';
+export type PrinterBrand = 'elegoo' | 'anycubic' | 'bambu' | 'flashforge';
 
 export type PrinterConnectionState =
   | 'disconnected'
@@ -10,14 +11,7 @@ export type PrinterConnectionState =
   | 'rejected'
   | 'connected';
 
-export type PrinterWorkState =
-  | 'offline'
-  | 'idle'
-  | 'printing'
-  | 'paused'
-  | 'busy'
-  | 'error'
-  | 'estop';
+export type PrinterWorkState = 'offline' | 'idle' | 'printing' | 'paused' | 'busy' | 'error' | 'estop';
 
 export interface UnifiedPrinterState {
   printerId: string;
@@ -31,7 +25,7 @@ export interface UnifiedPrinterState {
   temperatures: {
     nozzle: { actual: number; target: number };
     bed: { actual: number; target: number };
-    chamber: { actual: number | null };
+    chamber: { actual: number | null; target?: number | null };
   };
   print: {
     filename: string;
@@ -40,6 +34,8 @@ export interface UnifiedPrinterState {
     totalLayers: number | null;
     elapsedSec: number | null;
     remainingSec: number | null;
+    /** Optional base64 PNG data URL of the currently printing model (e.g. from Kobra X `fileDetails`). */
+    thumbnailDataUrl?: string | null;
   } | null;
   fans: {
     model: number | null;
@@ -54,10 +50,28 @@ export interface UnifiedPrinterState {
   };
   filamentSlots?: Array<{
     slot: number;
+    label?: string;
+    boxId?: number;
     material: string;
     colorHex: string;
     status: 'empty' | 'loaded' | 'active';
   }>;
+  filamentRack?: {
+    detectedBoxes: number;
+    totalSlots: number;
+    supportsSlotEdit: boolean;
+    source: 'telemetry' | 'single' | 'unknown';
+    note?: string;
+    humidityPct?: number | null;
+    tempC?: number | null;
+  };
+  hmsAlerts?: Array<{
+    code: string;
+    severity: 'info' | 'warn' | 'error';
+    message: string;
+    wikiUrl?: string;
+  }>;
+  skippedObjectIds?: number[];
   updatedAt: number;
 }
 
@@ -71,6 +85,12 @@ export interface PrinterCapabilities {
   light: boolean;
   camera: boolean;
   multiMaterial: boolean;
+  filamentLoadUnload: boolean;
+  calibration: boolean;
+  speedMode: boolean;
+  chamberSensor: boolean;
+  auxFan: boolean;
+  caseFan: boolean;
 }
 
 export interface DriverEvent {
@@ -99,20 +119,47 @@ export interface IPrinterDriver extends EventEmitter {
   disconnect(): Promise<void> | void;
   getState(): UnifiedPrinterState;
   getCapabilities(): PrinterCapabilities;
+  /** Optional hardware dimensions/limits reported directly by printer firmware. */
+  getFirmwareSpecs?(): HardwareSpecsOverride | null;
 
   startPrint(filename: string): Promise<void>;
   pause(): Promise<void>;
   resume(): Promise<void>;
   stop(): Promise<void>;
   emergencyStop(): Promise<void>;
-  setTemperature(target: { nozzle?: number; bed?: number }): Promise<void>;
+  setTemperature(target: { nozzle?: number; bed?: number; chamber?: number }): Promise<void>;
   home(axes?: string): Promise<void>;
   setLight(on: boolean): Promise<void>;
   move?(axis: 'x' | 'y' | 'z', deltaMm: number): Promise<void>;
   setFan?(fan: 'model' | 'aux' | 'case', speedPercent: number): Promise<void>;
   setSpeedMode?(mode: 50 | 100 | 130 | 160): Promise<void>;
   runMaintenance?(task: 'self_check' | 'auto_level' | 'vibration' | 'pid'): Promise<void>;
-  filamentOp?(op: 'load' | 'unload'): Promise<void>;
+  filamentOp?(op: 'load' | 'unload', slot?: number): Promise<void>;
+  setFilamentSlot?(slot: number, material: string, colorHex: string): Promise<void>;
+  skipObjects?(objectIds: number[]): Promise<void>;
+  sendRawGcode?(gcode: string): Promise<void>;
+  listFiles?(): Promise<
+    Array<{
+      name: string;
+      path: string;
+      sizeBytes: number;
+      kind: 'model' | 'timelapse' | 'other';
+      modifiedAt?: string;
+    }>
+  >;
+  deleteFile?(remotePath: string): Promise<void>;
+  downloadFile?(remotePath: string): Promise<Buffer>;
+  uploadAndPrint?(opts: {
+    filename: string;
+    content: Buffer;
+    startNow?: boolean;
+    autoLevel?: boolean;
+    slotIndex?: number;
+    amsMapping?: number[];
+    timelapse?: boolean;
+    flowCali?: boolean;
+    vibrationCali?: boolean;
+  }): Promise<{ uploaded: boolean; started: boolean; filename: string }>;
 }
 
 export interface IBrandAdapter {

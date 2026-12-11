@@ -75,6 +75,9 @@ export function evaluateRentalCommandPolicy(
     case 'speed_mode':
     case 'maintenance':
     case 'filament':
+    case 'filament_slot':
+    case 'skip_objects':
+    case 'raw_gcode':
       return {
         allowed: false,
         reason: `Command "${cmd.action}" is restricted to farm operators`,
@@ -125,11 +128,7 @@ export class RentalPolicyService extends EventEmitter {
     });
   }
 
-  async assertRenterCanCommand(
-    renterId: string,
-    printerId: string,
-    cmd: PrinterCommandDto,
-  ): Promise<void> {
+  async assertRenterCanCommand(renterId: string, printerId: string, cmd: PrinterCommandDto): Promise<void> {
     const now = new Date();
     const session = await this.getActiveSessionForRenterPrinter(renterId, printerId);
 

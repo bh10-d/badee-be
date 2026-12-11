@@ -1,6 +1,6 @@
+import { createHash, randomUUID } from 'crypto';
 import { EventEmitter } from 'events';
-import { randomUUID } from 'crypto';
-import { WebSocket, type RawData } from 'ws';
+import { type RawData, WebSocket } from 'ws';
 import type {
   DriverInitConfig,
   IPrinterDriver,
@@ -8,16 +8,24 @@ import type {
   PrinterWorkState,
   UnifiedPrinterState,
 } from '../../../core/printer-driver.interface';
+import type { HardwareSpecsOverride } from '../../../core/printer-specs';
 
-const MAX_NOZZLE_TEMP = 300;
+const MAX_NOZZLE_TEMP = 320;
 const MAX_BED_TEMP = 110;
 
-const SDCP_STATUS_MAP: Record<number, { work: PrinterWorkState; text: string }> = {
+const SDCP_MACHINE_STATUS: Record<number, { work: PrinterWorkState; text: string }> = {
+  0: { work: 'idle', text: 'Idle' },
+  1: { work: 'printing', text: 'Printing' },
+  2: { work: 'busy', text: 'Transferring' },
+  3: { work: 'busy', text: 'Calibrating' },
+  4: { work: 'busy', text: 'Self-Check' },
+};
+
+const SDCP_PRINT_STATUS: Record<number, { work: PrinterWorkState; text: string }> = {
   0: { work: 'idle', text: 'Idle' },
   1: { work: 'busy', text: 'Homing' },
-  2: { work: 'busy', text: 'Dropping' },
+  2: { work: 'busy', text: 'Preparing' },
   3: { work: 'printing', text: 'Printing' },
-  4: { work: 'busy', text: 'Lifting' },
   5: { work: 'paused', text: 'Pausing' },
   6: { work: 'paused', text: 'Paused' },
   7: { work: 'busy', text: 'Stopping' },
@@ -26,6 +34,7 @@ const SDCP_STATUS_MAP: Record<number, { work: PrinterWorkState; text: string }> 
   10: { work: 'busy', text: 'File Checking' },
   13: { work: 'printing', text: 'Printing' },
   16: { work: 'busy', text: 'Heating' },
+  18: { work: 'busy', text: 'Preparing' },
   19: { work: 'busy', text: 'Calibrating' },
   20: { work: 'busy', text: 'Bed Leveling' },
 };
@@ -48,6 +57,7 @@ export class ElegooCc1Driver extends EventEmitter implements IPrinterDriver {
   private statusTimer: ReturnType<typeof setInterval> | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
+  private firmwareSpecs: HardwareSpecsOverride | null = null;
 
   private state: UnifiedPrinterState;
 
@@ -80,6 +90,14 @@ export class ElegooCc1Driver extends EventEmitter implements IPrinterDriver {
         streamUrl: this.cameraOverride || `http://${this.ip}:3031/video`,
         protocol: 'mjpeg',
       },
+      filamentSlots: [{ slot: 1, label: 'Ext', material: 'External', colorHex: '#1677ff', status: 'active' }],
+      filamentRack: {
+        detectedBoxes: 0,
+        totalSlots: 1,
+        supportsSlotEdit: false,
+        source: 'single',
+        note: 'Single spool (Elegoo CC1 không hỗ trợ hộp đa màu)',
+      },
       updatedAt: Date.now(),
     };
   }
@@ -99,7 +117,17 @@ export class ElegooCc1Driver extends EventEmitter implements IPrinterDriver {
       light: true,
       camera: true,
       multiMaterial: false,
+      filamentLoadUnload: false,
+      calibration: false,
+      speedMode: true,
+      chamberSensor: true,
+      auxFan: true,
+      caseFan: true,
     };
+  }
+
+  getFirmwareSpecs(): HardwareSpecsOverride | null {
+    return this.firmwareSpecs;
   }
 
   connect(): void {
@@ -213,8 +241,9 @@ export class ElegooCc1Driver extends EventEmitter implements IPrinterDriver {
     this.sendSdcp(403, { PrintSpeedPct: mode });
   }
 
-  async home(axes: 'all' | 'xy' | 'z' = 'all'): Promise<void> {
-    const axis = axes === 'xy' ? 'XY' : axes === 'z' ? 'Z' : 'XYZ';
+  async home(axes = 'all'): Promise<void> {
+    const norm = String(axes || 'all').toLowerCase();
+    const axis = norm === 'xy' ? 'XY' : norm === 'z' ? 'Z' : 'XYZ';
     this.sendSdcp(402, { Axis: axis });
   }
 
@@ -229,8 +258,52 @@ export class ElegooCc1Driver extends EventEmitter implements IPrinterDriver {
     this.sendSdcp(403, { TargetFanSpeed: { [key]: pct } });
   }
 
-  async startPrint(filename: string): Promise<void> {
-    this.sendSdcp(128, { Filename: filename, StartLayer: 0, Calibration_switch: 1, PrintPlatformType: 0 });
+  async startPrint(filename: string, autoLevel = true): Promise<void> {
+    this.sendSdcp(128, {
+      Filename: filename,
+      StartLayer: 0,
+      Calibration_switch: autoLevel ? 1 : 0,
+      PrintPlatformType: 0,
+    });
+  }
+
+  async uploadAndPrint(opts: {
+    filename: string;
+    content: Buffer;
+    startNow?: boolean;
+    autoLevel?: boolean;
+  }): Promise<{ uploaded: boolean; started: boolean; filename: string }> {
+    const safeName = opts.filename.replace(/[^a-zA-Z0-9._\-() ]/g, '_');
+    const md5 = createHash('md5').update(opts.content).digest('hex');
+    const form = new FormData();
+    form.append('S-File-MD5', md5);
+    form.append('Check', '1');
+    form.append('Offset', '0');
+    form.append('Uuid', randomUUID());
+    form.append('TotalSize', String(opts.content.byteLength));
+    form.append(
+      'File',
+      new Blob([new Uint8Array(opts.content)], { type: 'application/octet-stream' }),
+      safeName,
+    );
+
+    const res = await fetch(`http://${this.ip}:3030/uploadFile/upload`, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Elegoo CC1 upload failed (${res.status}): ${text.slice(0, 120)}`);
+    }
+
+    let started = false;
+    if (opts.startNow !== false) {
+      await this.startPrint(safeName, opts.autoLevel !== false);
+      started = true;
+    }
+
+    return { uploaded: true, started, filename: safeName };
   }
 
   private sendSdcp(cmd: number, data: Record<string, unknown>): void {
@@ -261,7 +334,7 @@ export class ElegooCc1Driver extends EventEmitter implements IPrinterDriver {
     }
 
     const topicStr = typeof msg.Topic === 'string' ? msg.Topic : '';
-    const topicId = topicStr.startsWith('sdcp/') ? topicStr.split('/')[2] ?? '' : '';
+    const topicId = topicStr.startsWith('sdcp/') ? (topicStr.split('/')[2] ?? '') : '';
     const mainboardId =
       (typeof msg.MainboardID === 'string' && msg.MainboardID) ||
       (typeof (msg.Attributes as Record<string, unknown> | undefined)?.MainboardID === 'string'
@@ -274,6 +347,8 @@ export class ElegooCc1Driver extends EventEmitter implements IPrinterDriver {
       this.emit('sn', mainboardId);
     }
 
+    // Note: Elegoo CC1 firmware sometimes reports a legacy resin template string in Attributes.XYZsize
+    // (e.g. "219x129x220"); keep the verified 256×256×256mm FDM build volume from catalog/DB override.
     const status = msg.Status as Record<string, unknown> | undefined;
     if (!status || typeof status !== 'object') return;
 
@@ -295,7 +370,15 @@ export class ElegooCc1Driver extends EventEmitter implements IPrinterDriver {
 
     const curStatusArr = Array.isArray(status.CurrentStatus) ? status.CurrentStatus : [];
     const primaryCode = typeof curStatusArr[0] === 'number' ? curStatusArr[0] : 0;
-    const mapped = SDCP_STATUS_MAP[primaryCode] ?? { work: 'idle', text: `Status ${primaryCode}` };
+    const printInfo = status.PrintInfo as Record<string, unknown> | undefined;
+    const printCode = typeof printInfo?.Status === 'number' ? printInfo.Status : 0;
+
+    // On Elegoo Centauri Carbon (FDM), CurrentStatus[0] === 1 means active print task;
+    // PrintInfo.Status provides the exact sub-phase (Homing, Heating, Bed Leveling, Printing, Paused).
+    const mapped =
+      primaryCode === 1 && printCode > 0
+        ? (SDCP_PRINT_STATUS[printCode] ?? { work: 'printing', text: 'Printing' })
+        : (SDCP_MACHINE_STATUS[primaryCode] ?? { work: 'idle', text: `Status ${primaryCode}` });
     this.state.workState = mapped.work;
     this.state.statusText = mapped.text;
 
@@ -315,20 +398,43 @@ export class ElegooCc1Driver extends EventEmitter implements IPrinterDriver {
       if (typeof fanObj.BoxFan === 'number') this.state.fans.case = fanObj.BoxFan;
     }
 
-    const printInfo = status.PrintInfo as Record<string, unknown> | undefined;
-    if (printInfo && typeof printInfo.Filename === 'string' && printInfo.Filename.length > 0) {
+    const printFilename =
+      typeof printInfo?.Filename === 'string' && printInfo.Filename.length > 0
+        ? printInfo.Filename
+        : typeof printInfo?.FileName === 'string' && printInfo.FileName.length > 0
+          ? printInfo.FileName
+          : '';
+
+    if (printInfo && (printFilename || primaryCode === 1)) {
       const curTicks = typeof printInfo.CurrentTicks === 'number' ? printInfo.CurrentTicks : null;
       const totTicks = typeof printInfo.TotalTicks === 'number' ? printInfo.TotalTicks : null;
+      // CC1 firmware reports CurrentTicks/TotalTicks in seconds (unlike resin ms ticks)
+      const isMs = totTicks !== null && totTicks > 86400 * 10;
+      const toSec = (v: number) => Math.round(isMs ? v / 1000 : v);
+      const curLayer = typeof printInfo.CurrentLayer === 'number' ? printInfo.CurrentLayer : null;
+      const totLayer = typeof printInfo.TotalLayer === 'number' ? printInfo.TotalLayer : null;
+      const rawProgress = typeof printInfo.Progress === 'number' ? printInfo.Progress : 0;
+      const progress =
+        rawProgress > 0
+          ? rawProgress
+          : curLayer != null && totLayer && totLayer > 0
+            ? Math.round((curLayer / totLayer) * 100)
+            : 0;
+
+      const elapsedSec = curTicks !== null && curTicks > 0 ? toSec(curTicks) : null;
+      let remainingSec: number | null =
+        curTicks !== null && totTicks !== null && totTicks > curTicks ? toSec(totTicks - curTicks) : null;
+      if (remainingSec === null && elapsedSec !== null && progress > 0 && progress < 100) {
+        remainingSec = Math.round((elapsedSec * (100 - progress)) / progress);
+      }
+
       this.state.print = {
-        filename: printInfo.Filename,
-        progress: typeof printInfo.Progress === 'number' ? printInfo.Progress : 0,
-        currentLayer: typeof printInfo.CurrentLayer === 'number' ? printInfo.CurrentLayer : null,
-        totalLayers: typeof printInfo.TotalLayer === 'number' ? printInfo.TotalLayer : null,
-        elapsedSec: curTicks !== null ? Math.round(curTicks / 1000) : null,
-        remainingSec:
-          curTicks !== null && totTicks !== null && totTicks >= curTicks
-            ? Math.round((totTicks - curTicks) / 1000)
-            : null,
+        filename: printFilename || this.state.print?.filename || 'Active Print',
+        progress,
+        currentLayer: curLayer,
+        totalLayers: totLayer,
+        elapsedSec,
+        remainingSec,
       };
     } else if (mapped.work === 'idle') {
       this.state.print = null;

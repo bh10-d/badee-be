@@ -16,6 +16,10 @@ const envSchema = z.object({
   ADMIN_PASSWORD: z.string().min(8).default('ChangeMeAdmin123!'),
   MEDIAMTX_API_URL: z.string().url().optional().or(z.literal('')),
   MEDIAMTX_WEBRTC_URL: z.string().url().optional().or(z.literal('')),
+  SLICER_SERVICE_URL: z.string().url().default('http://127.0.0.1:6010'),
+  SLICER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(2),
+  SLICER_SPOOL_DIR: z.string().default('./storage/slicer-spool'),
+  SLICER_WORKER_SHARED_DIR: z.string().default(''),
   UPLOAD_DIR: z.string().default('./storage/uploads'),
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(1024).default(150),
   WS_BROADCAST_INTERVAL_MS: z.coerce.number().int().min(100).max(5000).default(500),
@@ -29,9 +33,7 @@ export function getEnv(): AppEnv {
   if (cachedEnv) return cachedEnv;
   const parsed = envSchema.safeParse(process.env);
   if (!parsed.success) {
-    const details = parsed.error.issues
-      .map((i) => `  - ${i.path.join('.')}: ${i.message}`)
-      .join('\n');
+    const details = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Invalid backend environment configuration:\n${details}`);
   }
   cachedEnv = parsed.data;

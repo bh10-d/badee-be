@@ -1,0 +1,47 @@
+{
+  "generatedAt": "2026-12-11T15:16:00.000Z",
+  "hostMeasuredOn": "dev-host (AMD Ryzen 5 5600H, 12 logical CPUs in Docker WSL2)",
+  "note": "Empirical profiling on current dev host Docker WSL2 before V2 refactor; NOT measured on target 24GB/RTX3060Ti laptop.",
+  "ioComparison": {
+    "windowsBindMount": {
+      "label": "windows_9p_bind_mount",
+      "sqlFull40AutoCommitsMs": 230,
+      "sqlNormal40AutoCommitsMs": 154,
+      "sqlBatchedTx40Ms": 25,
+      "create150ShardFilesMs": 1373,
+      "walk150ShardFilesMs": 673,
+      "totalMs": 4059
+    },
+    "linuxNativeFs": {
+      "label": "linux_native_overlay_or_volume",
+      "sqlFull40AutoCommitsMs": 70,
+      "sqlNormal40AutoCommitsMs": 2,
+      "sqlBatchedTx40Ms": 1,
+      "create150ShardFilesMs": 31,
+      "walk150ShardFilesMs": 2,
+      "totalMs": 136
+    },
+    "speedupLinuxOverWindows9p": {
+      "walk150ShardFiles": "336.5x",
+      "create150ShardFiles": "44.3x",
+      "sqlNormalAutoCommits": "77.0x",
+      "sqlBatchedTx": "25.0x",
+      "overall": "29.8x"
+    }
+  },
+  "orcaThreadingVerification": {
+    "orcaVersion": "OrcaSlicer 2.3.0 (01.10.01.50)",
+    "cliHasThreadsFlag": false,
+    "tbbEnvVarRespected": false,
+    "ompEnvVarRespected": false,
+    "linuxTasksetSchedGetaffinityRespected": true,
+    "measurements": [
+      { "label": "default_no_env", "exitCode": 0, "wallMs": 680, "maxObservedOsThreads": 12 },
+      { "label": "tbb1_omp1", "exitCode": 0, "wallMs": 565, "maxObservedOsThreads": 12 },
+      { "label": "tbb2_omp2", "exitCode": 0, "wallMs": 598, "maxObservedOsThreads": 12 },
+      { "label": "taskset_1core", "exitCode": 0, "wallMs": 1857, "maxObservedOsThreads": 1 },
+      { "label": "taskset_2cores", "exitCode": 0, "wallMs": 1743, "maxObservedOsThreads": 2 },
+      { "label": "taskset_4cores", "exitCode": 0, "wallMs": 838, "maxObservedOsThreads": 4 }
+    ]
+  }
+}

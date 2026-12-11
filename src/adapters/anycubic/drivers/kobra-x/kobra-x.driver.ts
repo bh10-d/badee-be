@@ -1,5 +1,6 @@
+import { createHash, randomBytes } from 'crypto';
 import { EventEmitter } from 'events';
-import { createDecipheriv, createHash, randomBytes } from 'crypto';
+import * as http from 'http';
 import mqtt, { type MqttClient } from 'mqtt';
 import type {
   DriverInitConfig,
@@ -8,107 +9,22 @@ import type {
   PrinterWorkState,
   UnifiedPrinterState,
 } from '../../../core/printer-driver.interface';
+import {
+  ANYCUBIC_RESULT_CODES,
+  type AnycubicCtrlCredentials,
+  computeAnycubicCtrlSign,
+  decryptAnycubicCtrlInfo,
+  KOBRA_X_MAX_BED_TEMP,
+  KOBRA_X_MAX_NOZZLE_TEMP,
+  type KobraXCredentials,
+  type KobraXRackBox,
+  rebuildKobraXRackSnapshot,
+} from './kobra-x.protocol';
 
-const MAX_NOZZLE_TEMP = 300;
-const MAX_BED_TEMP = 110;
+export { type AnycubicCtrlCredentials, computeAnycubicCtrlSign, decryptAnycubicCtrlInfo };
 
-export interface AnycubicCtrlCredentials {
-  broker?: string;
-  username?: string;
-  password?: string;
-  deviceId?: string;
-  clientCertPem?: string;
-  clientKeyPem?: string;
-}
-
-/**
- * Computes Anycubic LAN Mode `/ctrl` request signature:
- * `md5(md5(token[0:16]) + ts + nonce)` (lowercase hex).
- */
-export function computeAnycubicCtrlSign(token: string, ts: string, nonce: string): string {
-  const signKey = token.slice(0, 16);
-  const inner = createHash('md5').update(signKey, 'utf8').digest('hex');
-  return createHash('md5').update(`${inner}${ts}${nonce}`, 'utf8').digest('hex');
-}
-
-/**
- * Decrypts Anycubic LAN Mode `/ctrl` AES-128-CBC response (`data.info`) using `token[16:32]`
- * as the 16-byte AES key and `data.token` as IV source.
- */
-export function decryptAnycubicCtrlInfo(
-  encryptedInfo: string,
-  baseToken: string,
-  ivToken?: string,
-): AnycubicCtrlCredentials | null {
-  if (!encryptedInfo || baseToken.length < 32) return null;
-  const key = Buffer.from(baseToken.slice(16, 32), 'utf8');
-  const ivCandidates: Buffer[] = [];
-  if (ivToken && ivToken.length >= 16) {
-    ivCandidates.push(Buffer.from(ivToken.slice(0, 16), 'utf8'));
-    ivCandidates.push(Buffer.from(ivToken.slice(-16), 'utf8'));
-    ivCandidates.push(createHash('md5').update(ivToken, 'utf8').digest());
-  }
-  ivCandidates.push(Buffer.from(baseToken.slice(0, 16), 'utf8'));
-  ivCandidates.push(key);
-  ivCandidates.push(Buffer.alloc(16, 0));
-
-  const encodings: Array<'base64' | 'hex'> = ['base64', 'hex'];
-
-  for (const enc of encodings) {
-    let cipherBuf: Buffer;
-    try {
-      cipherBuf = Buffer.from(encryptedInfo, enc);
-      if (cipherBuf.length === 0 || cipherBuf.length % 16 !== 0) continue;
-    } catch {
-      continue;
-    }
-
-    for (const iv of ivCandidates) {
-      if (iv.length !== 16) continue;
-      try {
-        const decipher = createDecipheriv('aes-128-cbc', key, iv);
-        const plain = Buffer.concat([decipher.update(cipherBuf), decipher.final()]).toString('utf8');
-        const parsed = JSON.parse(plain) as Record<string, unknown>;
-        return {
-          broker: typeof parsed.broker === 'string' ? parsed.broker : undefined,
-          username: typeof parsed.username === 'string' ? parsed.username : undefined,
-          password: typeof parsed.password === 'string' ? parsed.password : undefined,
-          deviceId:
-            typeof parsed.deviceId === 'string'
-              ? parsed.deviceId
-              : typeof parsed.device_id === 'string'
-                ? parsed.device_id
-                : undefined,
-          clientCertPem:
-            typeof parsed.cert === 'string'
-              ? parsed.cert
-              : typeof parsed.clientCert === 'string'
-                ? parsed.clientCert
-                : undefined,
-          clientKeyPem:
-            typeof parsed.key === 'string'
-              ? parsed.key
-              : typeof parsed.clientKey === 'string'
-                ? parsed.clientKey
-                : undefined,
-        };
-      } catch {
-        /* try next IV/encoding candidate */
-      }
-    }
-  }
-  return null;
-}
-
-interface KobraXCredentials {
-  lanToken?: string;
-  mqttUsername?: string;
-  mqttPassword?: string;
-  deviceId?: string;
-  modelId?: string;
-  clientCertPem?: string;
-  clientKeyPem?: string;
-}
+const MAX_NOZZLE_TEMP = KOBRA_X_MAX_NOZZLE_TEMP;
+const MAX_BED_TEMP = KOBRA_X_MAX_BED_TEMP;
 
 /**
  * Anycubic Kobra X (K4Pro) LAN Mode driver.
@@ -132,7 +48,28 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
   private stopped = false;
   private deviceId = '';
   private modelId = '';
+  private activeTaskId = '-1';
+  private colorBoxId = -1;
+  private rackBoxes = new Map<
+    number,
+    {
+      boxId: number;
+      order: number;
+      loadedSlot: number;
+      slots: Array<{
+        localIndex: number;
+        material: string;
+        colorHex: string;
+        status: 'empty' | 'loaded' | 'active';
+      }>;
+    }
+  >();
+  private slotRouting = new Map<number, { boxId: number; localIndex: number }>();
+  private fileUploadUrl: string | null = null;
+  private lastDetailsFilename = '';
+  private activeThumbnail: string | null = null;
   private seenTopics = new Set<string>();
+  private pendingHomeZ = false;
   private state: UnifiedPrinterState;
 
   constructor(config: DriverInitConfig) {
@@ -168,6 +105,21 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
         streamUrl: this.cameraOverride || defaultCam,
         protocol: 'flv',
       },
+      filamentSlots: [1, 2, 3, 4].map((n) => ({
+        slot: n,
+        label: `A${n}`,
+        boxId: -1,
+        material: n === 1 ? 'PLA' : 'Empty',
+        colorHex: n === 1 ? '#1677ff' : '#3f4451',
+        status: n === 1 ? ('active' as const) : ('empty' as const),
+      })),
+      filamentRack: {
+        detectedBoxes: 0,
+        totalSlots: 4,
+        supportsSlotEdit: true,
+        source: 'unknown',
+        note: 'Đầu in 4 cổng Kobra X (đang chờ đồng bộ màu từ LAN)',
+      },
       updatedAt: Date.now(),
     };
   }
@@ -187,6 +139,12 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
       light: true,
       camera: true,
       multiMaterial: true,
+      filamentLoadUnload: true,
+      calibration: true,
+      speedMode: true,
+      chamberSensor: false,
+      auxFan: true,
+      caseFan: false,
     };
   }
 
@@ -282,7 +240,7 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
               typeof dataObj.token === 'string' ? dataObj.token : undefined,
             );
             if (decrypted) {
-              if (decrypted.broker && decrypted.broker.includes(this.ip)) {
+              if (decrypted.broker?.includes(this.ip)) {
                 brokerUrl = decrypted.broker;
               }
               if (decrypted.username) this.creds.mqttUsername = decrypted.username;
@@ -335,25 +293,15 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
       this.state.workState = 'idle';
       this.state.statusText = 'Idle';
       this.emitState();
-      // Request initial telemetry (info, tempature, status) & wake up local camera stream
+      // Request initial telemetry (info, print, tempature, status, light, fan, multiColorBox) & wake camera
       this.publishControl('info', 'query', {});
+      this.publishControl('print', 'query', {});
       this.publishControl('tempature', 'query', {});
       this.publishControl('status', 'query', {});
+      this.publishControl('light', 'query', {});
+      this.publishControl('fan', 'query', {});
+      this.publishControl('multiColorBox', 'getInfo', {});
       this.publishControl('video', 'startCapture', {});
-      if (this.modelId && this.deviceId) {
-        const webVideoTopic = `anycubic/anycubicCloud/v1/web/printer/${this.modelId}/${this.deviceId}/video`;
-        this.client?.publish(
-          webVideoTopic,
-          JSON.stringify({
-            type: 'video',
-            action: 'startCapture',
-            timestamp: Date.now(),
-            msgid: randomBytes(8).toString('hex'),
-            data: {},
-          }),
-          { qos: 1 },
-        );
-      }
       this.emit('event', {
         level: 'info',
         type: 'connected',
@@ -399,66 +347,273 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
     this.emitState();
   }
 
-  async startPrint(filename: string): Promise<void> {
-    this.publishControl('print', 'start', { filename });
+  async startPrint(
+    filename: string,
+    opts?: {
+      md5?: string;
+      filesize?: number;
+      autoLevel?: boolean;
+      slotIndex?: number;
+      amsMapping?: number[];
+      timelapse?: boolean;
+      flowCali?: boolean;
+      vibrationCali?: boolean;
+    },
+  ): Promise<void> {
+    const maxIdx = Math.max(0, (this.state.filamentSlots?.length ?? 1) - 1);
+    const slotIdx = Math.max(0, Math.min(maxIdx, opts?.slotIndex ?? 0));
+    const hasMultiBox = (this.state.filamentRack?.detectedBoxes ?? 0) > 0 || this.colorBoxId === -1;
+    const mappingIndices =
+      Array.isArray(opts?.amsMapping) && opts.amsMapping.length > 0
+        ? opts.amsMapping.map((idx) => Math.max(0, Math.min(maxIdx, idx)))
+        : [slotIdx];
+
+    const amsBoxMapping = mappingIndices.map((mappedAmsIdx, paintIdx) => {
+      const slotInfo = this.state.filamentSlots?.[mappedAmsIdx];
+      const hex = (slotInfo?.colorHex ?? '#eff0f1').replace('#', '');
+      const rgba = [
+        parseInt(hex.slice(0, 2), 16) || 239,
+        parseInt(hex.slice(2, 4), 16) || 240,
+        parseInt(hex.slice(4, 6), 16) || 241,
+        255,
+      ];
+      const material =
+        slotInfo?.material && slotInfo.material !== 'Empty' && slotInfo.material !== 'External'
+          ? slotInfo.material
+          : 'PLA';
+      return {
+        paint_index: paintIdx,
+        ams_index: mappedAmsIdx,
+        paint_color: rgba,
+        ams_color: rgba,
+        material_type: material,
+      };
+    });
+
+    // Exact byte-for-byte `print/start` structure verified from Kobra X (20030) dump
+    this.publishControl('print', 'start', {
+      taskid: '-1',
+      url: 'https://anycubic.com/store/aaa.gcode',
+      filename,
+      md5: opts?.md5 ?? '',
+      filepath: null,
+      filetype: 1,
+      project_type: 1,
+      filesize: opts?.filesize ?? 0,
+      ams_settings: {
+        use_ams: hasMultiBox,
+        padding1: 0,
+        padding2: 0,
+        padding3: 0,
+        ams_box_mapping: amsBoxMapping,
+      },
+      task_settings: {
+        auto_leveling: opts?.autoLevel === false ? 0 : 1,
+        vibration_compensation: opts?.vibrationCali ? 1 : 0,
+        flow_calibration: opts?.flowCali ? 1 : 0,
+        dry_mode: 0,
+        ai_settings: { status: 0, count: 32762, type: 32, mode: 0 },
+        timelapse: { status: opts?.timelapse ? 1 : 0, count: 32762, type: 32, mode: 0 },
+        drying_settings: { status: 0, target_temp: 0, duration: 0, remain_time: 0 },
+        model_objects_skip_parts: [],
+      },
+    });
+  }
+
+  async uploadAndPrint(opts: {
+    filename: string;
+    content: Buffer;
+    startNow?: boolean;
+    autoLevel?: boolean;
+    slotIndex?: number;
+    amsMapping?: number[];
+    timelapse?: boolean;
+    flowCali?: boolean;
+    vibrationCali?: boolean;
+  }): Promise<{ uploaded: boolean; started: boolean; filename: string }> {
+    const safeName = opts.filename.replace(/[^a-zA-Z0-9._\-() ]/g, '_');
+    const uploadUrl =
+      this.fileUploadUrl ||
+      (this.creds.lanToken
+        ? `http://${this.ip}:18910/gcode_upload?s=${encodeURIComponent(this.creds.lanToken)}`
+        : null);
+    if (!uploadUrl) {
+      throw new Error('Kobra X fileUploadurl not yet received from printer info/report');
+    }
+
+    const md5 = createHash('md5').update(opts.content).digest('hex');
+
+    // Exact byte-for-byte multipart structure verified from Anycubic Slicer Next capture:
+    // Header `X-File-Length` + fields `filename` and `gcode` (with explicit Content-Length).
+    const boundary = `------------------------${randomBytes(8).toString('hex')}`;
+    const headBuf = Buffer.from(
+      `--${boundary}\r\n` +
+        `Content-Disposition: form-data; name="filename"\r\n\r\n` +
+        `${safeName}\r\n` +
+        `--${boundary}\r\n` +
+        `Content-Disposition: form-data; name="gcode"; filename="${safeName}"\r\n` +
+        `Content-Type: application/octet-stream\r\n\r\n`,
+      'utf8',
+    );
+    const tailBuf = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8');
+    const bodyBuf = Buffer.concat([headBuf, opts.content, tailBuf]);
+
+    const uploadResult = await new Promise<{ status: number; body: string }>((resolve, reject) => {
+      const target = new URL(uploadUrl);
+      const req = http.request(
+        {
+          hostname: target.hostname,
+          port: target.port ? Number(target.port) : 18910,
+          path: `${target.pathname}${target.search}`,
+          method: 'POST',
+          headers: {
+            Accept: '*/*',
+            'X-File-Length': String(opts.content.byteLength),
+            'Content-Type': `multipart/form-data; boundary=${boundary}`,
+            'Content-Length': bodyBuf.byteLength,
+            Connection: 'close',
+          },
+          timeout: 60_000,
+        },
+        (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => {
+            resolve({
+              status: res.statusCode ?? 0,
+              body: Buffer.concat(chunks).toString('utf8'),
+            });
+          });
+          res.on('error', (err) => reject(err));
+        },
+      );
+      req.on('timeout', () => {
+        req.destroy(new Error('Kobra X G-code upload timed out after 60s'));
+      });
+      req.on('error', (err) => reject(err));
+      req.end(bodyBuf);
+    });
+
+    this.emit('event', {
+      level: 'info',
+      type: 'kobra_upload_resp',
+      message: `Kobra X upload HTTP ${uploadResult.status} (${opts.content.byteLength}B): ${uploadResult.body.slice(0, 180) || '(empty)'}`,
+    });
+
+    if (uploadResult.status < 200 || uploadResult.status >= 300) {
+      throw new Error(`Kobra X upload failed (${uploadResult.status}): ${uploadResult.body.slice(0, 120)}`);
+    }
+
+    let remoteFilename = safeName;
+    try {
+      const parsedResp = JSON.parse(uploadResult.body) as Record<string, unknown>;
+      const code = typeof parsedResp.code === 'number' ? parsedResp.code : null;
+      if (code !== null && code !== 0 && code !== 200) {
+        throw new Error(
+          `Kobra X rejected upload (code=${code}): ${String(parsedResp.msg ?? uploadResult.body).slice(0, 120)}`,
+        );
+      }
+      const dataObj = parsedResp.data as Record<string, unknown> | undefined;
+      const returnedName =
+        (typeof dataObj?.gcode === 'string' && dataObj.gcode) ||
+        (typeof dataObj?.filename === 'string' && dataObj.filename) ||
+        '';
+      if (returnedName) {
+        remoteFilename = returnedName;
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith('Kobra X rejected upload')) {
+        throw err;
+      }
+    }
+
+    let started = false;
+    if (opts.startNow !== false) {
+      // Allow printer eMMC/flash to finish closing uploaded file before print/start
+      await new Promise((r) => setTimeout(r, 500));
+      await this.startPrint(remoteFilename, {
+        md5,
+        filesize: opts.content.byteLength,
+        autoLevel: opts.autoLevel,
+        slotIndex: opts.slotIndex,
+        amsMapping: opts.amsMapping,
+        timelapse: opts.timelapse,
+        flowCali: opts.flowCali,
+        vibrationCali: opts.vibrationCali,
+      });
+      started = true;
+    }
+
+    return { uploaded: true, started, filename: remoteFilename };
   }
 
   async pause(): Promise<void> {
-    this.publishControl('print', 'pause', {});
+    this.publishControl('print', 'pause', { taskid: this.activeTaskId });
   }
 
   async resume(): Promise<void> {
-    this.publishControl('print', 'resume', {});
+    this.publishControl('print', 'resume', { taskid: this.activeTaskId });
   }
 
   async stop(): Promise<void> {
-    this.publishControl('print', 'stop', {});
+    this.publishControl('print', 'stop', { taskid: this.activeTaskId });
   }
 
   async emergencyStop(): Promise<void> {
-    this.publishControl('print', 'stop', { emergency: true });
+    this.publishControl('print', 'stop', { taskid: this.activeTaskId });
   }
 
   async setTemperature(target: { nozzle?: number; bed?: number }): Promise<void> {
-    const data: Record<string, number> = {};
-    if (target.nozzle !== undefined) {
-      if (target.nozzle < 0 || target.nozzle > MAX_NOZZLE_TEMP) {
-        throw new Error(`Nozzle temperature out of safe range (0-${MAX_NOZZLE_TEMP}°C)`);
-      }
-      data.target_nozzle_temp = Math.round(target.nozzle);
+    const hasNozzle = target.nozzle !== undefined;
+    const hasBed = target.bed !== undefined;
+    if (!hasNozzle && !hasBed) return;
+
+    const nozzle = hasNozzle ? Math.round(target.nozzle!) : 0;
+    const bed = hasBed ? Math.round(target.bed!) : 0;
+    if (nozzle < 0 || nozzle > MAX_NOZZLE_TEMP) {
+      throw new Error(`Nozzle temperature out of safe range (0-${MAX_NOZZLE_TEMP}°C)`);
     }
-    if (target.bed !== undefined) {
-      if (target.bed < 0 || target.bed > MAX_BED_TEMP) {
-        throw new Error(`Bed temperature out of safe range (0-${MAX_BED_TEMP}°C)`);
-      }
-      data.target_hotbed_temp = Math.round(target.bed);
+    if (bed < 0 || bed > MAX_BED_TEMP) {
+      throw new Error(`Bed temperature out of safe range (0-${MAX_BED_TEMP}°C)`);
     }
-    if (Object.keys(data).length > 0) {
-      // Anycubic standalone preheat uses the firmware's literal `tempature` topic
-      this.publishControl('tempature', 'set', data);
-      if (this.state.workState === 'printing' || this.state.workState === 'paused') {
-        this.publishControl('print', 'update', { settings: data });
-      }
+
+    // Anycubic PROTOCOL.md `tempature`: type 0=nozzle only, 1=bed only, 2=both; unused=0
+    const heaterType = hasNozzle && hasBed ? 2 : hasNozzle ? 0 : 1;
+    this.publishControl('tempature', 'set', {
+      type: heaterType,
+      target_nozzle_temp: nozzle,
+      target_hotbed_temp: bed,
+    });
+
+    if (this.state.workState === 'printing' || this.state.workState === 'paused') {
+      const settings: Record<string, number> = {};
+      if (hasNozzle) settings.target_nozzle_temp = nozzle;
+      if (hasBed) settings.target_hotbed_temp = bed;
+      this.publishControl('print', 'update', { settings });
     }
   }
 
-  async home(axes: 'all' | 'xy' | 'z' = 'all'): Promise<void> {
+  async home(axes = 'all'): Promise<void> {
     // Anycubic axis enum: 1=X, 2=Y, 3=Z, 4=XY; move_type: 0=minus, 1=plus, 2=home
-    if (axes === 'xy') {
+    const norm = String(axes || 'all').toLowerCase();
+    if (norm === 'xy') {
+      this.pendingHomeZ = false;
       this.publishControl('axis', 'move', { axis: 4, move_type: 2, distance: 0 });
-    } else if (axes === 'z') {
+    } else if (norm === 'z') {
+      this.pendingHomeZ = false;
       this.publishControl('axis', 'move', { axis: 3, move_type: 2, distance: 0 });
     } else {
+      // Home XY first, then automatically trigger Home Z once `axis/report` completes
+      this.pendingHomeZ = true;
       this.publishControl('axis', 'move', { axis: 4, move_type: 2, distance: 0 });
-      this.publishControl('axis', 'move', { axis: 3, move_type: 2, distance: 0 });
     }
   }
 
   async setLight(on: boolean): Promise<void> {
-    const val = on ? 1 : 0;
-    const data = { on: val, status: val, type: 2, brightness: on ? 100 : 0 };
-    this.publishControl('light', 'set', data);
-    this.publishControl('light', 'update', data);
+    const status = on ? 1 : 0;
+    const brightness = on ? 100 : 0;
+    // Verified from real Kobra X (20030) dump: web/printer/.../light action="control" type=3
+    this.publishControl('light', 'control', { type: 3, status, brightness });
     this.state.lightOn = on;
     this.emitState();
   }
@@ -476,26 +631,148 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
 
   async setFan(fan: 'model' | 'aux' | 'case', speedPercent: number): Promise<void> {
     const pct = Math.max(0, Math.min(100, Math.round(speedPercent)));
-    const key =
-      fan === 'model' ? 'fan_speed_pct' : fan === 'aux' ? 'aux_fan_speed_pct' : 'box_fan_level';
-    this.publishControl('fan', 'set', { [key]: pct });
+    const key = fan === 'model' ? 'fan_speed_pct' : fan === 'aux' ? 'aux_fan_speed_pct' : 'box_fan_level';
+    // Anycubic PROTOCOL.md requires action: "setSpeed" with exactly one fan key
+    this.publishControl('fan', 'setSpeed', { [key]: pct });
   }
 
   async setSpeedMode(mode: 50 | 100 | 130 | 160): Promise<void> {
-    this.publishControl('print', 'update', { settings: { print_speed_pct: mode } });
+    // Verified from Kobra X dump: print_speed_mode 1=Silent, 2=Balanced, 3=Sport
+    const speedMode = mode <= 50 ? 1 : mode <= 100 ? 2 : 3;
+    this.publishControl('print', 'update', {
+      taskid: this.activeTaskId,
+      settings: { print_speed_mode: speedMode },
+    });
   }
 
-  async filamentOp(op: 'load' | 'unload'): Promise<void> {
-    this.publishControl('filament', op, {});
+  async runMaintenance(task: 'self_check' | 'auto_level' | 'vibration' | 'pid'): Promise<void> {
+    if (task === 'auto_level') {
+      this.publishControl('calibration', 'start', { auto_leveling: 1, vibration_compensation: 0, pid: 0 });
+    } else if (task === 'vibration') {
+      this.publishControl('calibration', 'start', { auto_leveling: 0, vibration_compensation: 1, pid: 0 });
+    } else if (task === 'pid') {
+      this.publishControl('calibration', 'start', { auto_leveling: 0, vibration_compensation: 0, pid: 1 });
+    } else {
+      this.publishControl('calibration', 'start', { auto_leveling: 1, vibration_compensation: 1, pid: 0 });
+    }
+    this.emit('event', {
+      level: 'info',
+      type: 'maintenance',
+      message: `Dispatched Kobra X calibration routine: ${task}`,
+    });
+  }
+
+  async filamentOp(op: 'load' | 'unload', slot?: number): Promise<void> {
+    const activeSlot = slot ?? this.state.filamentSlots?.find((s) => s.status === 'active')?.slot ?? 1;
+    const route = this.slotRouting.get(activeSlot) ?? {
+      boxId: this.colorBoxId,
+      localIndex: Math.max(0, (activeSlot - 1) % 4),
+    };
+    // Verified from Kobra X dump: id=-1 (integrated 4-in-1 head) or 0..N (external ACE Pro), type 1=load, 2=unload
+    this.publishControl('multiColorBox', 'feedFilament', {
+      multi_color_box: [
+        {
+          id: route.boxId,
+          feed_status: {
+            slot_index: route.localIndex,
+            type: op === 'load' ? 1 : 2,
+          },
+        },
+      ],
+    });
+  }
+
+  async setFilamentSlot(slot: number, material: string, colorHex: string): Promise<void> {
+    const maxSlots = Math.max(4, this.state.filamentSlots?.length ?? 4);
+    const slotNumber = Math.max(1, Math.min(maxSlots, Math.round(slot)));
+    const route = this.slotRouting.get(slotNumber) ?? {
+      boxId: this.colorBoxId,
+      localIndex: (slotNumber - 1) % 4,
+    };
+    const cleanHex = colorHex.replace('#', '');
+    const r = parseInt(cleanHex.slice(0, 2), 16) || 0;
+    const g = parseInt(cleanHex.slice(2, 4), 16) || 0;
+    const b = parseInt(cleanHex.slice(4, 6), 16) || 0;
+    const mat = material.trim().toUpperCase() || 'PLA';
+    const fullHex = `#${cleanHex.padStart(6, '0')}`;
+
+    // Exact byte-for-byte payload verified from Kobra X (20030) Anycubic Slicer Next dump
+    this.publishControl('multiColorBox', 'setInfo', {
+      multi_color_box: [
+        {
+          id: route.boxId,
+          slots: [
+            {
+              index: route.localIndex,
+              type: mat,
+              brand_name: 'anycubic',
+              edit_status: 1,
+              status: 5,
+              sku: '',
+              consumables_percent: 100,
+              color_group: [[r, g, b, 255]],
+              icon_type: 0,
+              color: [r, g, b],
+            },
+          ],
+        },
+      ],
+    });
+
+    // Optimistically update the matching box & flattened slot list immediately
+    const existingBox = this.rackBoxes.get(route.boxId);
+    if (existingBox) {
+      while (existingBox.slots.length <= route.localIndex) {
+        existingBox.slots.push({
+          localIndex: existingBox.slots.length,
+          material: 'Empty',
+          colorHex: '#3f4451',
+          status: 'empty',
+        });
+      }
+      const prevSt = existingBox.slots[route.localIndex]?.status;
+      existingBox.slots[route.localIndex] = {
+        localIndex: route.localIndex,
+        material: mat,
+        colorHex: fullHex,
+        status: prevSt === 'active' ? 'active' : 'loaded',
+      };
+      const rebuilt = this.rebuildRackSnapshot();
+      this.state.filamentSlots = rebuilt.filamentSlots;
+      this.state.filamentRack = rebuilt.filamentRack;
+    } else {
+      const base =
+        this.state.filamentSlots && this.state.filamentSlots.length >= slotNumber
+          ? [...this.state.filamentSlots]
+          : [1, 2, 3, 4].map((n) => ({
+              slot: n,
+              label: `A${n}`,
+              boxId: route.boxId,
+              material: 'Empty',
+              colorHex: '#3f4451',
+              status: 'empty' as const,
+            }));
+      base[slotNumber - 1] = {
+        slot: slotNumber,
+        label: base[slotNumber - 1]?.label ?? `A${slotNumber}`,
+        boxId: route.boxId,
+        material: mat,
+        colorHex: fullHex,
+        status: base[slotNumber - 1]?.status === 'active' ? 'active' : 'loaded',
+      };
+      this.state.filamentSlots = base;
+    }
+    this.emitState();
   }
 
   private publishControl(type: string, action: string, data: Record<string, unknown>): void {
     if (!this.client || this.state.connectionState !== 'connected') {
       throw new Error(`Anycubic Kobra X (${this.printerId}) is not connected`);
     }
+    // Verified from Anycubic Slicer Next dump: commands go to `web/printer/<modelId>/<deviceId>/<type>`
     const topic =
       this.modelId && this.deviceId
-        ? `anycubic/anycubicCloud/v1/slicer/printer/${this.modelId}/${this.deviceId}/${type}`
+        ? `anycubic/anycubicCloud/v1/web/printer/${this.modelId}/${this.deviceId}/${type}`
         : `anycubic/lan/${type}`;
     const payload = {
       type,
@@ -505,6 +782,13 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
       data,
     };
     this.client.publish(topic, JSON.stringify(payload), { qos: 1 });
+  }
+
+  private rebuildRackSnapshot(): {
+    filamentSlots: NonNullable<UnifiedPrinterState['filamentSlots']>;
+    filamentRack: NonNullable<UnifiedPrinterState['filamentRack']>;
+  } {
+    return rebuildKobraXRackSnapshot(this.rackBoxes as Map<number, KobraXRackBox>, this.slotRouting);
   }
 
   private handleMessage(topic: string, payload: Buffer): void {
@@ -540,7 +824,22 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
       return;
     }
 
+    this.processTelemetryMessage(topic, msg, rawStr);
+  }
+
+  /** Testable telemetry processor supporting 0, 1 (4 slots), or multiple chained ACE Pro boxes (8+ slots). */
+  processTelemetryMessage(topic: string, msg: Record<string, unknown>, _rawStr = ''): void {
     const data = (msg.data as Record<string, unknown> | undefined) ?? msg;
+
+    // Capture dynamic camera & G-code upload URLs from `info/report`
+    const urlsObj = data.urls as Record<string, unknown> | undefined;
+    if (
+      urlsObj &&
+      typeof urlsObj.fileUploadurl === 'string' &&
+      urlsObj.fileUploadurl.startsWith(`http://${this.ip}:`)
+    ) {
+      this.fileUploadUrl = urlsObj.fileUploadurl;
+    }
 
     // Capture dynamic camera URL returned by Kobra X in response to `video/startCapture`
     if (topic.includes('video') || msg.type === 'video') {
@@ -569,18 +868,62 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
         });
       }
     }
-    const rawState = String(msg.state ?? data.state ?? '').toLowerCase();
+    // Capture real model PNG thumbnail from `file/report` (`fileDetails`)
+    if (topic.endsWith('/file/report') || msg.type === 'file') {
+      const details = data.file_details as Record<string, unknown> | undefined;
+      if (details && typeof details.png_image === 'string' && details.png_image.length > 50) {
+        this.activeThumbnail = details.png_image.startsWith('data:')
+          ? details.png_image
+          : `data:image/png;base64,${details.png_image}`;
+      }
+    }
+
+    if (typeof data.taskid === 'string' && data.taskid.length > 0) {
+      this.activeTaskId = data.taskid;
+    }
+
+    // Parse live light state from `light/report` (`data.lights[0].status` or `data.status`)
+    let lightOn = this.state.lightOn;
+    if (topic.endsWith('/light/report') || msg.type === 'light') {
+      if (Array.isArray(data.lights) && data.lights.length > 0) {
+        const first = data.lights[0] as Record<string, unknown>;
+        if (typeof first.status === 'number') lightOn = first.status > 0;
+      } else if (typeof data.status === 'number') {
+        lightOn = data.status > 0;
+      }
+    }
+
+    // `info/report` puts envelope `msg.state = "done"` and actual printer state in `data.state`
+    const envelopeState = typeof msg.state === 'string' ? msg.state.toLowerCase() : '';
+    const dataState = typeof data.state === 'string' ? data.state.toLowerCase() : '';
+    const rawState =
+      dataState || (envelopeState !== 'done' && envelopeState !== 'success' ? envelopeState : '');
 
     let workState: PrinterWorkState = this.state.workState;
     let statusText = this.state.statusText;
     if (rawState) {
-      if (rawState.includes('print')) {
+      if (rawState === 'printing' || rawState === 'resuming') {
         workState = 'printing';
         statusText = 'Printing';
-      } else if (rawState.includes('pause')) {
+      } else if (rawState === 'pausing' || rawState === 'paused') {
         workState = 'paused';
         statusText = 'Paused';
-      } else if (rawState.includes('free') || rawState.includes('idle')) {
+      } else if (
+        rawState === 'checking' ||
+        rawState === 'auto_leveling' ||
+        rawState === 'preheating' ||
+        rawState === 'stopping' ||
+        rawState === 'busy'
+      ) {
+        workState = 'busy';
+        statusText = rawState.replace(/_/g, ' ');
+      } else if (
+        rawState === 'free' ||
+        rawState === 'idle' ||
+        rawState === 'finished' ||
+        rawState === 'stoped' ||
+        rawState === 'stopped'
+      ) {
         workState = 'idle';
         statusText = 'Idle';
       } else if (rawState.includes('err') || rawState.includes('fail')) {
@@ -592,40 +935,164 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
     const num = (v: unknown, fallback: number): number =>
       typeof v === 'number' && Number.isFinite(v) ? v : fallback;
 
+    // `info/report` nests temps inside `data.temp`, while `tempature/report` puts them on `data`
+    const tempObj = (data.temp as Record<string, unknown> | undefined) ?? data;
     const nozzleActual = num(
-      data.curr_nozzle_temp ?? data.nozzle_temp,
+      tempObj.curr_nozzle_temp ?? data.curr_nozzle_temp ?? data.nozzle_temp,
       this.state.temperatures.nozzle.actual,
     );
     const nozzleTarget = num(
-      data.target_nozzle_temp,
+      tempObj.target_nozzle_temp ?? data.target_nozzle_temp,
       this.state.temperatures.nozzle.target,
     );
     const bedActual = num(
-      data.curr_hotbed_temp ?? data.hotbed_temp,
+      tempObj.curr_hotbed_temp ?? data.curr_hotbed_temp ?? data.hotbed_temp,
       this.state.temperatures.bed.actual,
     );
     const bedTarget = num(
-      data.target_hotbed_temp,
+      tempObj.target_hotbed_temp ?? data.target_hotbed_temp,
       this.state.temperatures.bed.target,
     );
 
     const fans = {
       model: typeof data.fan_speed_pct === 'number' ? data.fan_speed_pct : this.state.fans.model,
-      aux:
-        typeof data.aux_fan_speed_pct === 'number' ? data.aux_fan_speed_pct : this.state.fans.aux,
-      case:
-        typeof data.box_fan_level === 'number' ? Math.round(data.box_fan_level) : this.state.fans.case,
+      aux: typeof data.aux_fan_speed_pct === 'number' ? data.aux_fan_speed_pct : this.state.fans.aux,
+      case: typeof data.box_fan_level === 'number' ? Math.round(data.box_fan_level) : this.state.fans.case,
     };
+
+    if (topic.endsWith('/axis/report') && this.pendingHomeZ && msg.code === 200) {
+      this.pendingHomeZ = false;
+      try {
+        this.publishControl('axis', 'move', { axis: 3, move_type: 2, distance: 0 });
+      } catch {
+        /* ignore if disconnected */
+      }
+    }
 
     if (
       topic.endsWith('/report') &&
       (msg.state === 'failed' || (typeof msg.code === 'number' && msg.code !== 200))
     ) {
+      const code = typeof msg.code === 'number' ? msg.code : 0;
+      const known = ANYCUBIC_RESULT_CODES[code];
       this.emit('event', {
-        level: 'warn',
+        level: known?.level ?? 'warn',
         type: 'printer_reply',
-        message: `Kobra X reply [${topic.split('/').slice(-2).join('/')}]: code=${String(msg.code)} state=${String(msg.state)} msg=${String(msg.msg ?? '')}`,
+        message: known
+          ? `${known.label} (code ${code})`
+          : `Kobra X reply [${topic.split('/').slice(-2).join('/')}]: code=${code} state=${String(msg.state)} msg=${String(msg.msg ?? '')}`,
       });
+    }
+
+    // Parse ACE / Kobra X `multi_color_box` dynamically across 0, 1 (4 slots), or 2+ boxes (8+ slots)
+    let filamentSlots = this.state.filamentSlots;
+    let filamentRack = this.state.filamentRack;
+    const boxes = data.multi_color_box;
+    if (Array.isArray(boxes)) {
+      if (boxes.length === 0) {
+        this.rackBoxes.clear();
+        const snap = this.rebuildRackSnapshot();
+        filamentSlots = snap.filamentSlots;
+        filamentRack = snap.filamentRack;
+      } else {
+        for (let bIdx = 0; bIdx < boxes.length; bIdx++) {
+          const box = boxes[bIdx] as Record<string, unknown> | null;
+          if (!box || typeof box !== 'object') continue;
+          const boxId = typeof box.id === 'number' ? box.id : bIdx;
+          if (bIdx === 0) this.colorBoxId = boxId;
+
+          const existing = this.rackBoxes.get(boxId);
+          const rawSlots = Array.isArray(box.slots) ? box.slots : [];
+          const expectedCount = Math.max(
+            4,
+            existing?.slots.length ?? 0,
+            rawSlots.reduce((mx, item, idx) => {
+              const s = (item ?? {}) as Record<string, unknown>;
+              const si = typeof s.index === 'number' ? s.index : idx;
+              return si >= 0 && si < 16 ? Math.max(mx, si + 1) : mx;
+            }, 0),
+          );
+
+          const slots = existing
+            ? [...existing.slots]
+            : Array.from({ length: expectedCount }, (_, localIndex) => ({
+                localIndex,
+                material: 'Empty',
+                colorHex: '#3f4451',
+                status: 'empty' as const,
+              }));
+          while (slots.length < expectedCount) {
+            slots.push({
+              localIndex: slots.length,
+              material: 'Empty',
+              colorHex: '#3f4451',
+              status: 'empty',
+            });
+          }
+
+          const loadedSlot =
+            typeof box.loaded_slot === 'number' ? box.loaded_slot : (existing?.loadedSlot ?? -1);
+
+          for (let idx = 0; idx < rawSlots.length; idx++) {
+            const s = (rawSlots[idx] ?? {}) as Record<string, unknown>;
+            const slotIndex = typeof s.index === 'number' ? s.index : idx;
+            if (slotIndex < 0 || slotIndex >= slots.length) continue;
+            const rgb = Array.isArray(s.color) && s.color.length >= 3 ? s.color : [63, 68, 81];
+            const toHex = (n: unknown) =>
+              Math.max(0, Math.min(255, Number(n) || 0))
+                .toString(16)
+                .padStart(2, '0');
+            const colorHex = `#${toHex(rgb[0])}${toHex(rgb[1])}${toHex(rgb[2])}`;
+            const material = typeof s.type === 'string' && s.type.trim() ? s.type.trim() : 'Empty';
+            const rawStatus = Number(s.status ?? 0);
+            const status: 'empty' | 'loaded' | 'active' =
+              loadedSlot === slotIndex
+                ? 'active'
+                : rawStatus === 5 || rawStatus === 1 || rawStatus === 2
+                  ? 'loaded'
+                  : 'empty';
+            slots[slotIndex] = {
+              localIndex: slotIndex,
+              material: status === 'empty' ? 'Empty' : material,
+              colorHex,
+              status,
+            };
+          }
+
+          this.rackBoxes.set(boxId, {
+            boxId,
+            order: existing?.order ?? (boxes.length > 1 ? bIdx : this.rackBoxes.size),
+            loadedSlot,
+            slots,
+          });
+        }
+        const snap = this.rebuildRackSnapshot();
+        filamentSlots = snap.filamentSlots;
+        filamentRack = snap.filamentRack;
+      }
+    }
+
+    const activeFilename =
+      typeof data.filename === 'string' && data.filename.length > 0
+        ? data.filename
+        : (this.state.print?.filename ?? '');
+
+    // Automatically request `file/fileDetails` once per active print filename to fetch its real PNG thumbnail
+    if (
+      activeFilename &&
+      activeFilename !== this.lastDetailsFilename &&
+      (workState === 'printing' || workState === 'paused' || workState === 'busy')
+    ) {
+      this.lastDetailsFilename = activeFilename;
+      this.activeThumbnail = null;
+      try {
+        this.publishControl('file', 'fileDetails', { root: 'local', filename: activeFilename });
+      } catch {
+        /* ignore if disconnected */
+      }
+    } else if (workState === 'idle') {
+      this.lastDetailsFilename = '';
+      this.activeThumbnail = null;
     }
 
     this.state = {
@@ -633,6 +1100,9 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
       workState,
       statusText,
       fans,
+      lightOn,
+      filamentSlots,
+      filamentRack,
       temperatures: {
         nozzle: {
           actual: nozzleActual,
@@ -645,12 +1115,9 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
         chamber: this.state.temperatures.chamber,
       },
       print:
-        workState === 'printing' || workState === 'paused'
+        workState === 'printing' || workState === 'paused' || workState === 'busy'
           ? {
-              filename:
-                typeof data.filename === 'string'
-                  ? data.filename
-                  : (this.state.print?.filename ?? ''),
+              filename: activeFilename,
               progress: num(data.progress, this.state.print?.progress ?? 0),
               currentLayer:
                 typeof data.curr_layer === 'number'
@@ -668,6 +1135,7 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
                 typeof data.remain_time === 'number'
                   ? data.remain_time * 60
                   : (this.state.print?.remainingSec ?? null),
+              thumbnailDataUrl: this.activeThumbnail,
             }
           : workState === 'idle'
             ? null

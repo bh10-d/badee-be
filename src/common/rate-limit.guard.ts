@@ -55,10 +55,7 @@ export class RateLimitGuard implements CanActivate {
 
     if (recent.length >= opts.limit) {
       this.buckets.set(key, recent);
-      throw new HttpException(
-        'Too many requests. Please wait and try again.',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
+      throw new HttpException('Too many requests. Please wait and try again.', HttpStatus.TOO_MANY_REQUESTS);
     }
 
     recent.push(now);

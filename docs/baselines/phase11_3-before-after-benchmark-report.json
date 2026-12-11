@@ -1,0 +1,358 @@
+{
+  "generatedAt": "2026-12-11T15:44:19.845Z",
+  "measuredOnCurrentMachineOnly": true,
+  "hostNote": "Measured inside Docker WSL2 on current dev host (--network none, --cpus 8, --memory 12g). NOT measured on target 24GB/RTX3060Ti laptop.",
+  "controlledWorkload": {
+    "stlCount": 5,
+    "contextsConsidered": 8,
+    "printers": [
+      "anycubic:kobra-x",
+      "flashforge:creator-5",
+      "bambu:a1",
+      "elegoo:cc1"
+    ],
+    "nozzlesMm": [
+      0.4
+    ],
+    "materials": [
+      "PLA",
+      "PETG"
+    ],
+    "budgetCeilingPerCell": 3,
+    "globalAttemptBudget": 24,
+    "concurrency": 4,
+    "threadsPerJob": 1,
+    "retentionMode": "MINIMAL"
+  },
+  "before": {
+    "scheduler": "V1_Legacy_PerContext_Matrix",
+    "wallClockSec": 59.42,
+    "attemptsExecuted": 24,
+    "effectiveCount": 23,
+    "attemptsPerMin": 24.2,
+    "effectivePerMin": 23.2,
+    "distinctContextsCovered": [
+      "bambu:a1:0.4:PETG",
+      "bambu:a1:0.4:PLA"
+    ],
+    "distinctPrintersCovered": [
+      "bambu:a1"
+    ],
+    "distinctModelsCovered": 5,
+    "distinctFamiliesCovered": 5,
+    "workspaceBytesOnDisk": 3728654,
+    "inputPackageBytes": 58783,
+    "minimalZipBytes": 449924
+  },
+  "after": {
+    "scheduler": "V2_Global_Workload_Scheduler_HotVolume_Taskset",
+    "wallClockSec": 17.6,
+    "attemptsExecuted": 24,
+    "actualOrcaInvocations": 24,
+    "effectiveCount": 24,
+    "baselinesCompleted": 24,
+    "attemptsPerMin": 81.9,
+    "actualOrcaInvocationsPerMin": 81.9,
+    "effectivePerMin": 81.9,
+    "baselineCoveragePerMin": 81.9,
+    "peakActiveWorkers": 4,
+    "peakActiveOrcaProcesses": 3,
+    "hotLinuxVolumeActive": true,
+    "workspaceFsType": "9p",
+    "orcaThreadControlMechanism": "linux_taskset_sched_getaffinity",
+    "distinctContextsCovered": [
+      "anycubic:kobra-x:0.4:PETG",
+      "anycubic:kobra-x:0.4:PLA",
+      "bambu:a1:0.4:PETG",
+      "bambu:a1:0.4:PLA",
+      "elegoo:cc1:0.4:PETG",
+      "elegoo:cc1:0.4:PLA",
+      "flashforge:creator-5:0.4:PETG",
+      "flashforge:creator-5:0.4:PLA"
+    ],
+    "distinctPrintersCovered": [
+      "anycubic:kobra-x",
+      "bambu:a1",
+      "elegoo:cc1",
+      "flashforge:creator-5"
+    ],
+    "distinctModelsCovered": 3,
+    "distinctFamiliesCovered": 3,
+    "workspaceBytesOnDisk": 3066252,
+    "inputPackageBytes": 0,
+    "minimalZipBytes": 256017,
+    "stageProfiling": {
+      "discovery_and_planning": {
+        "count": 1,
+        "totalMs": 70,
+        "meanMs": 70,
+        "medianMs": 70,
+        "p90Ms": 70,
+        "maxMs": 70
+      },
+      "host_context_init": {
+        "count": 1,
+        "totalMs": 0,
+        "meanMs": 0,
+        "medianMs": 0,
+        "p90Ms": 0,
+        "maxMs": 0
+      },
+      "queue_wait": {
+        "count": 24,
+        "totalMs": 136666,
+        "meanMs": 5694.4,
+        "medianMs": 4680,
+        "p90Ms": 12746,
+        "maxMs": 14691
+      },
+      "context_init": {
+        "count": 8,
+        "totalMs": 187,
+        "meanMs": 23.4,
+        "medianMs": 22,
+        "p90Ms": 36,
+        "maxMs": 36
+      },
+      "geometry_analysis": {
+        "count": 24,
+        "totalMs": 1,
+        "meanMs": 0,
+        "medianMs": 0,
+        "p90Ms": 0,
+        "maxMs": 1
+      },
+      "profile_resolution": {
+        "count": 24,
+        "totalMs": 63,
+        "meanMs": 2.6,
+        "medianMs": 2,
+        "p90Ms": 4,
+        "maxMs": 6
+      },
+      "knowledge_retrieval": {
+        "count": 24,
+        "totalMs": 134,
+        "meanMs": 5.6,
+        "medianMs": 0,
+        "p90Ms": 24,
+        "maxMs": 60
+      },
+      "candidate_generation": {
+        "count": 24,
+        "totalMs": 30,
+        "meanMs": 1.3,
+        "medianMs": 1,
+        "p90Ms": 2,
+        "maxMs": 2
+      },
+      "orca_slice_and_analyze": {
+        "count": 24,
+        "totalMs": 63239,
+        "meanMs": 2635,
+        "medianMs": 2395,
+        "p90Ms": 4160,
+        "maxMs": 5035
+      },
+      "gcode_measurement": {
+        "count": 24,
+        "totalMs": 1415,
+        "meanMs": 59,
+        "medianMs": 60.5,
+        "p90Ms": 93,
+        "maxMs": 99
+      },
+      "sqlite_commit": {
+        "count": 24,
+        "totalMs": 123,
+        "meanMs": 5.1,
+        "medianMs": 2,
+        "p90Ms": 3,
+        "maxMs": 73
+      },
+      "end_to_end_attempt": {
+        "count": 24,
+        "totalMs": 63367,
+        "meanMs": 2640.3,
+        "medianMs": 2397,
+        "p90Ms": 4162,
+        "maxMs": 5037
+      },
+      "checkpoint_sync": {
+        "count": 9,
+        "totalMs": 579,
+        "meanMs": 64.3,
+        "medianMs": 64,
+        "p90Ms": 70,
+        "maxMs": 70
+      }
+    }
+  },
+  "deltaComparison": {
+    "speedupFactor": 3.38,
+    "wallClockSavedPct": 70.4,
+    "workspaceStorageReductionPct": 17.8,
+    "contextsCoveredGain": "2 -> 8 (of 8)",
+    "printersCoveredGain": "1 -> 4 (of 4)"
+  },
+  "minimalDataIntegrity": {
+    "checksumValid": true,
+    "danglingSnapshotReferences": 0,
+    "manifestReferentialIntegrity": {
+      "verified": true,
+      "checkedReferences": 168,
+      "missingReferences": []
+    },
+    "manifestBatchStatus": "paused",
+    "manifestIsPartialExport": true,
+    "manifestModelsTotal": 3,
+    "manifestModelsCompleted": 0,
+    "hostImporterOk": true,
+    "hostImportedCount": 24,
+    "hostRejectedCount": 0,
+    "replayFromPrunedMinimal": {
+      "experimentId": "exp_71f2db1e3d5832ea",
+      "reproducibilityKey": "71f2db1e3d5832ea3b24b130c31ad4eebb6170e0d69f2eca1ef5d9d51f7b7fee",
+      "originalNormalizedToolpathHash": "7a1b69443e4cd5407c2b5c062484490a9b564a5376f64af14bb3d7095dc37256",
+      "replayedNormalizedToolpathHash": "7a1b69443e4cd5407c2b5c062484490a9b564a5376f64af14bb3d7095dc37256",
+      "normalizedToolpathMatches": true,
+      "originalMaterialGrams": 13.71,
+      "replayedMaterialGrams": 13.71,
+      "originalObjectLayers": 120,
+      "replayedObjectLayers": 120,
+      "metricsMatch": true,
+      "replayedFromPrunedGcode": true,
+      "durationMs": 1522
+    }
+  },
+  "fullPipelineAutoBenchmark": {
+    "recommendedProfile": {
+      "concurrency": 6,
+      "threadsPerJob": 1,
+      "maxMemoryMb": 11744,
+      "estimatedSlicesPerMinute": 112.5,
+      "estimatedHoursFor1000Slices": 0.15,
+      "estimatedHoursFor2000Slices": 0.3,
+      "selectionReason": "Selected c6_t1 (112.5 slices/min, 0.53s/slice, peak RAM 11.4%) as highest sustainable throughput within CPU/RAM limits."
+    },
+    "orcaThreadControlMechanism": "linux_taskset_sched_getaffinity",
+    "stratifiedModelsUsed": [
+      {
+        "tier": "light",
+        "filename": "slender-bridge-tower.stl",
+        "bytes": 3084,
+        "sha256": "cafac4814b15541028339c3da0f48921275d61ebcde6d3620450cb4c4d3efe46"
+      },
+      {
+        "tier": "medium",
+        "filename": "thin-wall-enclosure.stl",
+        "bytes": 4284,
+        "sha256": "74a7de08ce7da496709e9f9f16ac66b67f80c5f8140e46870517899619648e93"
+      },
+      {
+        "tier": "heavy",
+        "filename": "decorative-bust-mini.stl",
+        "bytes": 44084,
+        "sha256": "fe71d81a7bf6bdccb403ed92ad6741bce3946462a88e92c45c2791d5c2468dbb"
+      }
+    ],
+    "sweepResults": [
+      {
+        "concurrency": 1,
+        "threadsPerJob": 2,
+        "label": "c1_t2",
+        "slicesAttempted": 4,
+        "slicesSucceeded": 4,
+        "slicesFailed": 0,
+        "wallDurationSec": 5.38,
+        "avgWallSecPerSlice": 1.35,
+        "slicesPerMinute": 44.6,
+        "attemptsPerMinute": 44.6,
+        "actualOrcaInvocationsPerMinute": 44.6,
+        "effectiveExperimentsPerMinute": 44.6,
+        "baselineCoveragePerMinute": 44.6,
+        "medianEndToEndSec": 1.28,
+        "p90EndToEndSec": 2.16,
+        "peakProcessRssMb": 368.4,
+        "peakSystemRamUsedPct": 11.1,
+        "cpuLoad1m": 2.06,
+        "memorySafe": true,
+        "eligibleForSelection": true,
+        "rejectionReason": null
+      },
+      {
+        "concurrency": 2,
+        "threadsPerJob": 2,
+        "label": "c2_t2",
+        "slicesAttempted": 4,
+        "slicesSucceeded": 4,
+        "slicesFailed": 0,
+        "wallDurationSec": 3.81,
+        "avgWallSecPerSlice": 0.95,
+        "slicesPerMinute": 63,
+        "attemptsPerMinute": 63,
+        "actualOrcaInvocationsPerMinute": 63,
+        "effectiveExperimentsPerMinute": 63,
+        "baselineCoveragePerMinute": 63,
+        "medianEndToEndSec": 1.63,
+        "p90EndToEndSec": 2.83,
+        "peakProcessRssMb": 385.7,
+        "peakSystemRamUsedPct": 11.3,
+        "cpuLoad1m": 2.06,
+        "memorySafe": true,
+        "eligibleForSelection": true,
+        "rejectionReason": null
+      },
+      {
+        "concurrency": 4,
+        "threadsPerJob": 1,
+        "label": "c4_t1",
+        "slicesAttempted": 4,
+        "slicesSucceeded": 4,
+        "slicesFailed": 0,
+        "wallDurationSec": 3.31,
+        "avgWallSecPerSlice": 0.83,
+        "slicesPerMinute": 72.5,
+        "attemptsPerMinute": 72.5,
+        "actualOrcaInvocationsPerMinute": 72.5,
+        "effectiveExperimentsPerMinute": 72.5,
+        "baselineCoveragePerMinute": 72.5,
+        "medianEndToEndSec": 2.18,
+        "p90EndToEndSec": 3.3,
+        "peakProcessRssMb": 393.2,
+        "peakSystemRamUsedPct": 11.4,
+        "cpuLoad1m": 2.38,
+        "memorySafe": true,
+        "eligibleForSelection": true,
+        "rejectionReason": null
+      },
+      {
+        "concurrency": 6,
+        "threadsPerJob": 1,
+        "label": "c6_t1",
+        "slicesAttempted": 6,
+        "slicesSucceeded": 6,
+        "slicesFailed": 0,
+        "wallDurationSec": 3.2,
+        "avgWallSecPerSlice": 0.53,
+        "slicesPerMinute": 112.5,
+        "attemptsPerMinute": 112.5,
+        "actualOrcaInvocationsPerMinute": 112.5,
+        "effectiveExperimentsPerMinute": 112.5,
+        "baselineCoveragePerMinute": 112.5,
+        "medianEndToEndSec": 1.69,
+        "p90EndToEndSec": 3.2,
+        "peakProcessRssMb": 364.8,
+        "peakSystemRamUsedPct": 11.4,
+        "cpuLoad1m": 2.35,
+        "memorySafe": true,
+        "eligibleForSelection": true,
+        "rejectionReason": null
+      }
+    ],
+    "c4_t1PredictedVsActualRuntime": {
+      "autoPredictedAttemptsPerMin": 72.5,
+      "actualRuntimeAttemptsPerMin": 81.9
+    }
+  }
+}

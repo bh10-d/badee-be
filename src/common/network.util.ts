@@ -31,7 +31,7 @@ export function validateCameraUrlForPrinter(
   cameraUrl: string | null | undefined,
   printerIp: string,
 ): string | null {
-  if (!cameraUrl || !cameraUrl.trim()) return null;
+  if (!cameraUrl?.trim()) return null;
   let parsed: URL;
   try {
     parsed = new URL(cameraUrl.trim());

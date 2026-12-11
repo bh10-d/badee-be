@@ -5,94 +5,56 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { BedStatus, PrinterBrand, PrinterMode } from '@prisma/client';
+import {
+  type BedClearPolicy,
+  type BedStatus,
+  type PrinterBrand,
+  type PrinterMode,
+  Prisma,
+} from '@prisma/client';
+import { randomBytes } from 'crypto';
+import * as fs from 'fs/promises';
+import * as path from 'path';
+import { promisify } from 'util';
+import { gzip as gzipCb } from 'zlib';
 import { z } from 'zod';
-import { PrismaService } from '../database/prisma.service';
 import { PrinterRegistryService } from '../adapters/core/printer-registry.service';
-import { LanDiscoveryService } from '../adapters/discovery/lan-discovery.service';
-import { GcodeValidatorService } from '../rentals/gcode-validator.service';
-import { RentalPolicyService } from '../rentals/rental-policy.service';
+import {
+  type HardwareSpecsOverride,
+  type PrinterHardwareSpecs,
+  resolvePrinterHardwareSpecs,
+} from '../adapters/core/printer-specs';
+import { type LanDiscoveryResult, LanDiscoveryService } from '../adapters/discovery/lan-discovery.service';
 import type { AuthTokenPayload } from '../auth/token.util';
-import { getEnv } from '../config/env';
 import { encryptCredentials } from '../common/crypto.util';
 import { isAllowedPrinterIp, validateCameraUrlForPrinter } from '../common/network.util';
+import { getEnv } from '../config/env';
+import { PrismaService } from '../database/prisma.service';
+import { GcodeValidatorService } from '../rentals/gcode-validator.service';
+import { RentalPolicyService } from '../rentals/rental-policy.service';
+import { PrinterFilesService } from './printer-files.service';
+import {
+  type CreatePrinterDto,
+  computeRuntimeFromJobs,
+  createPrinterSchema,
+  type PrinterCommandDto,
+  printerCommandSchema,
+  SAFE_PRINTER_SELECT,
+  type UpdatePrinterDto,
+  updatePrinterSchema,
+} from './printers.schemas';
 
-export const createPrinterSchema = z.object({
-  name: z.string().trim().min(1).max(80),
-  brand: z.enum(['elegoo', 'anycubic']),
-  model: z.string().trim().min(1).max(40),
-  ip: z.string().trim().min(7).max(45),
-  cameraUrl: z.string().trim().max(255).optional().nullable(),
-  mode: z.enum(['pool', 'rental', 'maintenance']).optional().default('pool'),
-  isEnabled: z.boolean().optional().default(true),
-  credentials: z.record(z.string(), z.unknown()).optional().default({}),
-});
+export {
+  type CreatePrinterDto,
+  computeRuntimeFromJobs,
+  createPrinterSchema,
+  type PrinterCommandDto,
+  printerCommandSchema,
+  type UpdatePrinterDto,
+  updatePrinterSchema,
+};
 
-export const updatePrinterSchema = z.object({
-  name: z.string().trim().min(1).max(80).optional(),
-  ip: z.string().trim().min(7).max(45).optional(),
-  cameraUrl: z.string().trim().max(255).optional().nullable(),
-  mode: z.enum(['pool', 'rental', 'maintenance']).optional(),
-  bedStatus: z.enum(['clean', 'dirty', 'unknown']).optional(),
-  isEnabled: z.boolean().optional(),
-  credentials: z.record(z.string(), z.unknown()).optional(),
-});
-
-export const printerCommandSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('pause') }),
-  z.object({ action: z.literal('resume') }),
-  z.object({ action: z.literal('stop') }),
-  z.object({ action: z.literal('emergency_stop') }),
-  z.object({ action: z.literal('home'), axes: z.string().max(8).optional() }),
-  z.object({ action: z.literal('light'), on: z.boolean() }),
-  z.object({
-    action: z.literal('temperature'),
-    nozzle: z.number().min(0).max(300).optional(),
-    bed: z.number().min(0).max(110).optional(),
-  }),
-  z.object({
-    action: z.literal('move'),
-    axis: z.enum(['x', 'y', 'z']),
-    deltaMm: z.number().min(-50).max(50),
-  }),
-  z.object({
-    action: z.literal('fan'),
-    fan: z.enum(['model', 'aux', 'case']),
-    speedPercent: z.number().min(0).max(100),
-  }),
-  z.object({
-    action: z.literal('speed_mode'),
-    mode: z.union([z.literal(50), z.literal(100), z.literal(130), z.literal(160)]),
-  }),
-  z.object({
-    action: z.literal('maintenance'),
-    task: z.enum(['self_check', 'auto_level', 'vibration', 'pid']),
-  }),
-  z.object({
-    action: z.literal('filament'),
-    op: z.enum(['load', 'unload']),
-  }),
-]);
-
-export type CreatePrinterDto = z.infer<typeof createPrinterSchema>;
-export type UpdatePrinterDto = z.infer<typeof updatePrinterSchema>;
-export type PrinterCommandDto = z.infer<typeof printerCommandSchema>;
-
-/** Explicit safe projection — credentialsEncrypted is NEVER selected for list/detail responses. */
-const SAFE_PRINTER_SELECT = {
-  id: true,
-  name: true,
-  brand: true,
-  model: true,
-  ip: true,
-  serialNumber: true,
-  cameraUrl: true,
-  mode: true,
-  bedStatus: true,
-  isEnabled: true,
-  createdAt: true,
-  updatedAt: true,
-} as const;
+const gzip = promisify(gzipCb);
 
 @Injectable()
 export class PrintersService {
@@ -102,6 +64,7 @@ export class PrintersService {
     private readonly discovery: LanDiscoveryService,
     private readonly rentalPolicy: RentalPolicyService,
     private readonly gcodeValidator: GcodeValidatorService,
+    private readonly filesService: PrinterFilesService,
   ) {}
 
   async discoverLanPrinters(raw: unknown) {
@@ -116,7 +79,7 @@ export class PrintersService {
       throw new BadRequestException(parsed.error.flatten().fieldErrors);
     }
 
-    let result;
+    let result: LanDiscoveryResult;
     try {
       result = await this.discovery.scan(parsed.data ?? {});
     } catch (err) {
@@ -128,9 +91,7 @@ export class PrintersService {
       select: { id: true, ip: true, serialNumber: true },
     });
     const byIp = new Map(existing.map((p) => [p.ip, p.id]));
-    const bySn = new Map(
-      existing.filter((p) => p.serialNumber).map((p) => [p.serialNumber!, p.id]),
-    );
+    const bySn = new Map(existing.filter((p) => p.serialNumber).map((p) => [p.serialNumber!, p.id]));
 
     return {
       scannedSubnets: result.scannedSubnets,
@@ -172,14 +133,55 @@ export class PrintersService {
       orderBy: { createdAt: 'asc' },
     });
 
+    // Batch runtime aggregation across all visible printers in 1 query (zero N+1)
+    const printerIds = rows.map((r) => r.id);
+    const runtimeJobs =
+      printerIds.length > 0
+        ? await this.prisma.printJob.findMany({
+            where: {
+              printerId: { in: printerIds },
+              status: { in: ['completed', 'printing', 'paused', 'failed', 'cancelled'] },
+            },
+            select: {
+              printerId: true,
+              status: true,
+              startedAt: true,
+              finishedAt: true,
+              estimatedSec: true,
+            },
+          })
+        : [];
+    const jobsByPrinter = new Map<string, typeof runtimeJobs>();
+    for (const j of runtimeJobs) {
+      if (!j.printerId) continue;
+      const arr = jobsByPrinter.get(j.printerId) ?? [];
+      arr.push(j);
+      jobsByPrinter.set(j.printerId, arr);
+    }
+
     const liveStates = this.registry.getAllStates();
-    return rows.map((row) => ({
-      ...row,
-      queuedJobs: row._count.jobs,
-      _count: undefined,
-      live: liveStates.get(row.id) ?? null,
-      capabilities: this.registry.getDriver(row.id)?.getCapabilities() ?? null,
-    }));
+    return rows.map((row) => {
+      const driver = this.registry.getDriver(row.id);
+      const rt = computeRuntimeFromJobs(jobsByPrinter.get(row.id) ?? []);
+      return {
+        ...row,
+        queuedJobs: row._count.jobs,
+        _count: undefined,
+        totalPrintSeconds: rt.totalPrintSeconds,
+        totalPrintsCount: rt.totalPrintsCount,
+        completedPrintsCount: rt.completedPrintsCount,
+        live: liveStates.get(row.id) ?? null,
+        capabilities: driver?.getCapabilities() ?? null,
+        specs: this.resolveSpecs(row, driver?.getFirmwareSpecs?.() ?? null),
+      };
+    });
+  }
+
+  private resolveSpecs(
+    row: { brand: string; model: string; hardwareSpecs?: unknown },
+    firmwareSpecs?: HardwareSpecsOverride | null,
+  ): PrinterHardwareSpecs {
+    return resolvePrinterHardwareSpecs(row.brand, row.model, firmwareSpecs, row.hardwareSpecs);
   }
 
   async findOne(id: string, user: AuthTokenPayload) {
@@ -230,10 +232,12 @@ export class PrintersService {
 
     if (!row) throw new NotFoundException(`Printer ${id} not found`);
 
+    const driver = this.registry.getDriver(row.id);
     return {
       ...row,
       live: this.registry.getState(row.id),
-      capabilities: this.registry.getDriver(row.id)?.getCapabilities() ?? null,
+      capabilities: driver?.getCapabilities() ?? null,
+      specs: this.resolveSpecs(row, driver?.getFirmwareSpecs?.() ?? null),
     };
   }
 
@@ -279,6 +283,7 @@ export class PrintersService {
         brand: dto.brand as PrinterBrand,
         model: dto.model.toLowerCase(),
         ip: dto.ip,
+        serialNumber: dto.serialNumber?.trim() || null,
         cameraUrl: safeCameraUrl,
         mode: dto.mode as PrinterMode,
         isEnabled: dto.isEnabled,
@@ -331,22 +336,43 @@ export class PrintersService {
       ? encryptCredentials(dto.credentials, getEnv().CREDENTIALS_ENCRYPTION_KEY)
       : undefined;
 
+    if (dto.ejectionProfileId) {
+      const profile = await this.prisma.ejectionProfile.findUnique({
+        where: { id: dto.ejectionProfileId },
+        select: { id: true },
+      });
+      if (!profile) {
+        throw new NotFoundException(`Ejection profile ${dto.ejectionProfileId} not found`);
+      }
+    }
+
     const updated = await this.prisma.printer.update({
       where: { id },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.ip !== undefined ? { ip: dto.ip } : {}),
+        ...(dto.serialNumber !== undefined ? { serialNumber: dto.serialNumber?.trim() || null } : {}),
         ...(dto.cameraUrl !== undefined ? { cameraUrl: nextCameraUrl } : {}),
         ...(dto.mode !== undefined ? { mode: dto.mode as PrinterMode } : {}),
         ...(dto.bedStatus !== undefined ? { bedStatus: dto.bedStatus as BedStatus } : {}),
         ...(dto.isEnabled !== undefined ? { isEnabled: dto.isEnabled } : {}),
+        ...(dto.autoEjectEnabled !== undefined ? { autoEjectEnabled: dto.autoEjectEnabled } : {}),
+        ...(dto.ejectionProfileId !== undefined ? { ejectionProfileId: dto.ejectionProfileId } : {}),
+        ...(dto.bedClearPolicy !== undefined ? { bedClearPolicy: dto.bedClearPolicy as BedClearPolicy } : {}),
         ...(credentialsEncrypted !== undefined ? { credentialsEncrypted } : {}),
+        ...(dto.hardwareSpecs !== undefined
+          ? {
+              hardwareSpecs:
+                dto.hardwareSpecs === null ? Prisma.DbNull : (dto.hardwareSpecs as Prisma.InputJsonValue),
+            }
+          : {}),
       },
     });
 
     // Reconnect only when connection-relevant fields changed
     if (
       dto.ip !== undefined ||
+      dto.serialNumber !== undefined ||
       dto.cameraUrl !== undefined ||
       dto.isEnabled !== undefined ||
       dto.credentials !== undefined
@@ -354,8 +380,14 @@ export class PrintersService {
       this.registry.registerAndConnect(updated);
     }
 
+    const driver = this.registry.getDriver(updated.id);
     const { credentialsEncrypted: _hidden, ...safe } = updated;
-    return { ...safe, live: this.registry.getState(updated.id) };
+    return {
+      ...safe,
+      live: this.registry.getState(updated.id),
+      capabilities: driver?.getCapabilities() ?? null,
+      specs: this.resolveSpecs(updated, driver?.getFirmwareSpecs?.() ?? null),
+    };
   }
 
   async confirmBedClear(id: string) {
@@ -364,6 +396,13 @@ export class PrintersService {
       select: { id: true },
     });
     if (!existing) throw new NotFoundException(`Printer ${id} not found`);
+
+    const liveWork = this.registry.getState(id)?.workState;
+    if (liveWork === 'printing' || liveWork === 'paused' || liveWork === 'busy') {
+      throw new ConflictException(
+        `Cannot confirm bed clear while printer is ${liveWork}. Wait for the print to finish or stop it first.`,
+      );
+    }
 
     const updated = await this.prisma.printer.update({
       where: { id },
@@ -409,6 +448,54 @@ export class PrintersService {
       throw new NotFoundException(`No active driver for printer ${id}`);
     }
 
+    // Enforce per-printer hardware safety limits (nozzle/bed temp ceilings, max jog step)
+    if (cmd.action === 'temperature' || cmd.action === 'move') {
+      const printerRow = await this.prisma.printer.findUnique({
+        where: { id },
+        select: { brand: true, model: true, hardwareSpecs: true },
+      });
+      if (printerRow) {
+        const specs = this.resolveSpecs(printerRow, driver.getFirmwareSpecs?.() ?? null);
+        if (cmd.action === 'temperature') {
+          if (cmd.nozzle !== undefined && cmd.nozzle > specs.thermalLimits.maxNozzleTemp) {
+            throw new BadRequestException(
+              `Nozzle target ${cmd.nozzle}°C exceeds printer hardware limit (${specs.thermalLimits.maxNozzleTemp}°C)`,
+            );
+          }
+          if (cmd.bed !== undefined && cmd.bed > specs.thermalLimits.maxBedTemp) {
+            throw new BadRequestException(
+              `Bed target ${cmd.bed}°C exceeds printer hardware limit (${specs.thermalLimits.maxBedTemp}°C)`,
+            );
+          }
+          if (cmd.chamber !== undefined) {
+            if (specs.thermalLimits.maxChamberTemp <= 0) {
+              throw new BadRequestException('This printer does not have an active chamber heater');
+            }
+            if (cmd.chamber > specs.thermalLimits.maxChamberTemp) {
+              throw new BadRequestException(
+                `Chamber target ${cmd.chamber}°C exceeds hardware limit (${specs.thermalLimits.maxChamberTemp}°C)`,
+              );
+            }
+          }
+        } else if (cmd.action === 'move' && Math.abs(cmd.deltaMm) > specs.motionLimits.maxJogStepMm) {
+          throw new BadRequestException(
+            `Jog step ${cmd.deltaMm}mm exceeds printer safety limit (±${specs.motionLimits.maxJogStepMm}mm)`,
+          );
+        }
+      }
+    }
+
+    // Safety interlock: lock motion, homing, filament changes, and calibration while a print is active.
+    const liveWorkState = driver.getState().workState;
+    const isPrintActive =
+      liveWorkState === 'printing' || liveWorkState === 'paused' || liveWorkState === 'busy';
+    const lockedActions = new Set(['move', 'home', 'filament', 'filament_slot', 'maintenance']);
+    if (isPrintActive && lockedActions.has(cmd.action)) {
+      throw new ConflictException(
+        `Action "${cmd.action}" is locked while printer is ${liveWorkState}. Stop the print first.`,
+      );
+    }
+
     switch (cmd.action) {
       case 'pause':
         await driver.pause();
@@ -429,7 +516,11 @@ export class PrintersService {
         await driver.setLight(cmd.on);
         break;
       case 'temperature':
-        await driver.setTemperature({ nozzle: cmd.nozzle, bed: cmd.bed });
+        await driver.setTemperature({
+          nozzle: cmd.nozzle,
+          bed: cmd.bed,
+          chamber: cmd.chamber,
+        });
         break;
       case 'move':
         if (!driver.move) throw new BadRequestException('Axis jog not supported by this driver');
@@ -455,8 +546,69 @@ export class PrintersService {
         if (!driver.filamentOp) {
           throw new BadRequestException('Filament load/unload not supported by this driver');
         }
-        await driver.filamentOp(cmd.op);
+        await driver.filamentOp(cmd.op, cmd.slot);
         break;
+      case 'filament_slot': {
+        if (!driver.setFilamentSlot) {
+          throw new BadRequestException('Multi-slot filament editing not supported by this driver');
+        }
+        const rack = driver.getState().filamentRack;
+        const maxSupported = Math.max(1, rack?.totalSlots ?? driver.getState().filamentSlots?.length ?? 4);
+        if (rack?.source === 'telemetry' && !rack.supportsSlotEdit) {
+          throw new BadRequestException('Printer reported read-only / single external filament slot');
+        }
+        if (cmd.slot > maxSupported) {
+          throw new BadRequestException(
+            `Slot ${cmd.slot} exceeds printer detected slot count (${maxSupported})`,
+          );
+        }
+        await driver.setFilamentSlot(cmd.slot, cmd.material, cmd.colorHex);
+        break;
+      }
+      case 'skip_objects': {
+        if (!driver.skipObjects) {
+          throw new BadRequestException('Skip objects is not supported by this printer driver');
+        }
+        await driver.skipObjects(cmd.objectIds);
+        break;
+      }
+      case 'raw_gcode': {
+        if (user.role === 'renter') {
+          throw new ForbiddenException('Raw G-code terminal is restricted to operators and admins');
+        }
+        if (!driver.sendRawGcode) {
+          throw new BadRequestException('Raw G-code terminal is not supported by this printer driver');
+        }
+        const forbiddenRaw = /\b(M997|M999|M502|M500|M112|M303|FIRMWARE_RESTART|SAVE_CONFIG|SHUTDOWN)\b/i;
+        if (forbiddenRaw.test(cmd.gcode)) {
+          throw new BadRequestException('Blocked dangerous firmware/system G-code command');
+        }
+        const printerRow = await this.prisma.printer.findUnique({
+          where: { id },
+          select: { brand: true, model: true, hardwareSpecs: true },
+        });
+        if (printerRow) {
+          const specs = this.resolveSpecs(printerRow, driver.getFirmwareSpecs?.() ?? null);
+          const v = this.gcodeValidator.validate(cmd.gcode, {
+            maxNozzleTemp: specs.thermalLimits.maxNozzleTemp,
+            maxBedTemp: specs.thermalLimits.maxBedTemp,
+            maxChamberTemp: specs.thermalLimits.maxChamberTemp,
+            buildVolume: specs.buildVolumeMm,
+            travelLimitsMm: specs.travelLimitsMm,
+            maxAccelMmS2: specs.motionLimits.maxAccelMmS2,
+            maxFeedratePct: specs.motionLimits.maxFeedratePct,
+            maxFlowPct: specs.motionLimits.maxFlowPct,
+            printerBrand: printerRow.brand,
+            printerModel: printerRow.model,
+            remainingRentalSec: null,
+          });
+          if (!v.safe) {
+            throw new BadRequestException(`G-code blocked by safety policy: ${v.violations.join('; ')}`);
+          }
+        }
+        await driver.sendRawGcode(cmd.gcode);
+        break;
+      }
     }
 
     await this.prisma.printerEvent.create({
@@ -474,7 +626,10 @@ export class PrintersService {
   async validateGcode(id: string, raw: unknown, user: AuthTokenPayload) {
     const schema = z.object({
       filename: z.string().trim().min(1).max(255),
-      gcodeText: z.string().min(1).max(10 * 1024 * 1024, 'G-code payload exceeds 10MB validation limit'),
+      gcodeText: z
+        .string()
+        .min(1)
+        .max(50 * 1024 * 1024, 'G-code payload exceeds 50MB validation limit'),
     });
     const parsed = schema.safeParse(raw);
     if (!parsed.success) {
@@ -483,12 +638,15 @@ export class PrintersService {
 
     const printer = await this.prisma.printer.findUnique({
       where: { id },
-      select: { id: true, brand: true, model: true },
+      select: { id: true, brand: true, model: true, hardwareSpecs: true },
     });
     if (!printer) throw new NotFoundException(`Printer ${id} not found`);
 
-    let maxNozzleTemp = 300;
-    let maxBedTemp = 110;
+    const driver = this.registry.getDriver(id);
+    const specs = this.resolveSpecs(printer, driver?.getFirmwareSpecs?.() ?? null);
+
+    let maxNozzleTemp = specs.thermalLimits.maxNozzleTemp;
+    let maxBedTemp = specs.thermalLimits.maxBedTemp;
     let remainingRentalSec: number | null = null;
 
     if (user.role === 'renter') {
@@ -496,60 +654,197 @@ export class PrintersService {
       if (!session) {
         throw new ForbiddenException('You do not have an active rental session for this printer');
       }
-      maxNozzleTemp = session.maxNozzleTemp;
-      maxBedTemp = session.maxBedTemp;
+      // Effective safety ceiling is ALWAYS the stricter of hardware limit and rental session limit
+      maxNozzleTemp = Math.min(specs.thermalLimits.maxNozzleTemp, session.maxNozzleTemp);
+      maxBedTemp = Math.min(specs.thermalLimits.maxBedTemp, session.maxBedTemp);
       remainingRentalSec = Math.max(0, Math.floor((session.endsAt.getTime() - Date.now()) / 1000));
     }
 
-    const buildVolume =
-      printer.brand === 'elegoo' && printer.model === 'cc2'
-        ? { x: 256, y: 256, z: 256 }
-        : { x: 250, y: 250, z: 260 };
-
-    return this.gcodeValidator.validate(parsed.data.gcodeText, {
+    return this.gcodeValidator.validateArtifact(parsed.data.filename, parsed.data.gcodeText, {
       maxNozzleTemp,
       maxBedTemp,
-      buildVolume,
+      maxChamberTemp: specs.thermalLimits.maxChamberTemp,
+      buildVolume: specs.buildVolumeMm,
+      travelLimitsMm: specs.travelLimitsMm,
+      maxAccelMmS2: specs.motionLimits.maxAccelMmS2,
+      maxFeedratePct: specs.motionLimits.maxFeedratePct,
+      maxFlowPct: specs.motionLimits.maxFlowPct,
+      printerBrand: printer.brand,
+      printerModel: printer.model,
       remainingRentalSec,
     });
   }
 
   /**
-   * Resolves & authorizes the upstream LAN camera stream URL for a printer
-   * so the controller can proxy MJPEG/FLV safely without exposing LAN IPs or hitting CORS.
+   * Validates a `.gcode` payload with `GcodeValidatorService` (<50ms), enforces bed-clear safety
+   * before starting a physical print, uploads directly to the printer over LAN, and triggers print.
    */
-  async resolveCameraStream(
-    id: string,
-    user: AuthTokenPayload,
-  ): Promise<{ streamUrl: string; protocol: 'mjpeg' | 'flv' | 'webrtc' | 'none' }> {
+  async uploadAndPrint(id: string, raw: unknown, user: AuthTokenPayload) {
+    const schema = z.object({
+      filename: z
+        .string()
+        .trim()
+        .min(1)
+        .max(200)
+        .refine((f) => /\.(gcode|gco)$/i.test(f), 'Only .gcode or .gco files can be printed directly'),
+      gcodeText: z
+        .string()
+        .min(1)
+        .max(50 * 1024 * 1024, 'G-code file exceeds 50MB upload limit'),
+      startNow: z.boolean().optional().default(true),
+      autoLevel: z.boolean().optional().default(true),
+      slotIndex: z.number().int().min(0).max(15).optional().default(0),
+      amsMapping: z.array(z.number().int().min(-1).max(15)).max(16).optional(),
+      timelapse: z.boolean().optional(),
+      flowCali: z.boolean().optional(),
+      vibrationCali: z.boolean().optional(),
+      useAms: z.boolean().optional(),
+      estimatedSec: z.number().int().min(0).optional(),
+      filamentGrams: z.number().min(0).optional(),
+    });
+    const parsed = schema.safeParse(raw);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten().fieldErrors);
+    }
+    const dto = parsed.data;
+
     const printer = await this.prisma.printer.findUnique({
       where: { id },
-      select: { id: true, ip: true, cameraUrl: true, isEnabled: true },
+      select: { id: true, name: true, brand: true, model: true, bedStatus: true, isEnabled: true },
     });
-    if (!printer || !printer.isEnabled) {
+    if (!printer?.isEnabled) {
       throw new NotFoundException(`Printer ${id} not found or disabled`);
     }
 
-    if (user.role === 'renter') {
-      const session = await this.rentalPolicy.getActiveSessionForRenterPrinter(user.sub, id);
-      if (!session) {
-        throw new ForbiddenException('You do not have an active rental session for this printer');
-      }
+    // 1. Run mandatory G-code safety validation (thermal caps, build bounds, forbidden cmds, rental window)
+    const validation = await this.validateGcode(
+      id,
+      { filename: dto.filename, gcodeText: dto.gcodeText },
+      user,
+    );
+    if (!validation.safe) {
+      throw new BadRequestException(`G-code blocked by safety policy: ${validation.violations.join('; ')}`);
     }
 
-    const live = this.registry.getState(id);
-    const streamUrl = live?.camera.streamUrl ?? printer.cameraUrl;
-    const protocol = live?.camera.protocol ?? 'mjpeg';
-    if (!streamUrl) {
-      throw new NotFoundException('Camera stream is unavailable for this printer');
+    // 2. Enforce bed-clear safety gate before physically starting a print
+    if (dto.startNow && printer.bedStatus !== 'clean') {
+      throw new ConflictException(
+        `Cannot start print on "${printer.name}": bed status is "${printer.bedStatus}". Confirm Bed Clear first.`,
+      );
     }
 
-    // Strict SSRF check: upstream URL must target the printer's own IP
-    const safeUrl = validateCameraUrlForPrinter(streamUrl, printer.ip);
-    if (!safeUrl) {
-      throw new BadRequestException('Invalid camera stream URL');
+    const driver = this.registry.getDriver(id);
+    if (!driver?.uploadAndPrint) {
+      throw new BadRequestException(
+        `Direct G-code upload is not supported by driver ${printer.brand}/${printer.model}`,
+      );
     }
 
-    return { streamUrl: safeUrl, protocol };
+    const liveWork = driver.getState().workState;
+    if (dto.startNow && (liveWork === 'printing' || liveWork === 'paused' || liveWork === 'busy')) {
+      throw new ConflictException(
+        `Printer "${printer.name}" is currently ${liveWork}. Stop the active job before starting a new print.`,
+      );
+    }
+
+    const result = await driver.uploadAndPrint({
+      filename: dto.filename,
+      content: Buffer.from(dto.gcodeText, 'utf8'),
+      startNow: dto.startNow,
+      autoLevel: dto.autoLevel,
+      slotIndex: dto.slotIndex,
+      ...(dto.amsMapping ? { amsMapping: dto.amsMapping } : {}),
+      ...(dto.timelapse !== undefined ? { timelapse: dto.timelapse } : {}),
+      ...(dto.flowCali !== undefined ? { flowCali: dto.flowCali } : {}),
+      ...(dto.vibrationCali !== undefined ? { vibrationCali: dto.vibrationCali } : {}),
+      ...(dto.useAms !== undefined ? { useAms: dto.useAms } : {}),
+    });
+
+    if (result.started) {
+      await this.prisma.printer.update({
+        where: { id },
+        data: { bedStatus: 'dirty' },
+      });
+    }
+
+    // Persist uploaded G-code permanently to disk & create PrintJob history record
+    // so PrinterConsoleView can auto-load the active G-code and track total machine runtime.
+    let printJobId: string | null = null;
+    try {
+      const histDir = path.resolve(process.cwd(), 'uploads', 'print-history');
+      await fs.mkdir(histDir, { recursive: true });
+      const storagePath = path.join(histDir, `pj_${Date.now()}_${randomBytes(4).toString('hex')}.gcode.gz`);
+      const gz = await gzip(Buffer.from(dto.gcodeText, 'utf8'), { level: 3 });
+      await fs.writeFile(storagePath, gz);
+
+      // Close any stale 'printing' job on this printer before recording the new one
+      await this.prisma.printJob.updateMany({
+        where: { printerId: id, status: { in: ['printing', 'paused', 'dispatched'] } },
+        data: { status: 'completed', finishedAt: new Date() },
+      });
+
+      const parsedGramsMatch = /;\s*(?:total\s+)?filament used \[g\]\s*=\s*([0-9.]+)/i.exec(
+        dto.gcodeText.slice(-12000),
+      );
+      const estGrams =
+        dto.filamentGrams ?? (parsedGramsMatch ? Number.parseFloat(parsedGramsMatch[1]) : null);
+      const pj = await this.prisma.printJob.create({
+        data: {
+          printerId: id,
+          filename: result.filename,
+          storagePath,
+          status: result.started ? 'printing' : 'completed',
+          estimatedSec: dto.estimatedSec ?? null,
+          filamentGrams: estGrams && Number.isFinite(estGrams) ? estGrams : null,
+          startedAt: new Date(),
+          finishedAt: result.started ? null : new Date(),
+        },
+        select: { id: true },
+      });
+      printJobId = pj.id;
+    } catch {
+      // Non-fatal: physical print already started cleanly
+    }
+
+    await this.prisma.printerEvent.create({
+      data: {
+        printerId: id,
+        level: 'info',
+        type: 'upload_print',
+        message: result.started
+          ? `Uploaded & started print: ${result.filename}`
+          : `Uploaded G-code to printer: ${result.filename}`,
+      },
+    });
+
+    return { ...result, printJobId, validation };
+  }
+
+  getActiveGcode(id: string, user: AuthTokenPayload) {
+    return this.filesService.getActiveGcode(id, user);
+  }
+
+  getPrintHistory(id: string, user: AuthTokenPayload, limit = 40) {
+    return this.filesService.getPrintHistory(id, user, limit);
+  }
+
+  resolveCameraStream(id: string, user: AuthTokenPayload) {
+    return this.filesService.resolveCameraStream(id, user);
+  }
+
+  listPrinterFiles(id: string, dir = '/', user: AuthTokenPayload) {
+    return this.filesService.listPrinterFiles(id, dir, user);
+  }
+
+  deletePrinterFile(id: string, remotePath: string, user: AuthTokenPayload) {
+    return this.filesService.deletePrinterFile(id, remotePath, user);
+  }
+
+  downloadPrinterFile(id: string, remotePath: string, user: AuthTokenPayload) {
+    return this.filesService.downloadPrinterFile(id, remotePath, user);
+  }
+
+  startPrinterLocalFile(id: string, raw: unknown, user: AuthTokenPayload) {
+    return this.filesService.startPrinterLocalFile(id, raw, user);
   }
 }

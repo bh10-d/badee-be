@@ -1,0 +1,1586 @@
+{
+  "generatedAt": "2026-12-11T08:22:14.612Z",
+  "inheritanceSemanticsNote": "Resolved with true OrcaSlicer/BambuStudio order: inherits -> include mixins -> leaf overrides.",
+  "sources": {
+    "flashforge": {
+      "url": "https://github.com/FlashForge/Orca-Flashforge.git",
+      "origin": "git_repository",
+      "commit": "c45cc8216c184574c36873314ae7caea67c7a1ad",
+      "file_count": 887,
+      "status": "COLLECTED_RAW"
+    },
+    "anycubic": {
+      "url": "https://github.com/ANYCUBIC-3D/AnycubicSlicerNext.git",
+      "origin": "git_repository",
+      "commit": "6103ed8b511609658d00d0538cc7f0609cdb57da",
+      "file_count": 8523,
+      "status": "COLLECTED_RAW"
+    },
+    "bambu": {
+      "url": "https://github.com/bambulab/BambuStudio.git",
+      "origin": "git_repository",
+      "commit": "58a36385bf78ae1583071c22d962dd5bc1c915c7",
+      "file_count": 4200,
+      "status": "COLLECTED_RAW"
+    },
+    "elegoo": {
+      "url": "https://github.com/elegooofficial/ElegooSlicer.git",
+      "origin": "git_repository",
+      "commit": "2d507e39a96ab9562b35d06b23ef5df8fe613297",
+      "file_count": 12837,
+      "status": "COLLECTED_RAW"
+    },
+    "orca": {
+      "url": "https://github.com/OrcaSlicer/OrcaSlicer.git",
+      "origin": "git_repository",
+      "commit": "fe7e56120b2fd8efc19cf6cdb671cb500bf8ad62",
+      "file_count": 15908,
+      "status": "COLLECTED_RAW"
+    },
+    "anycubic_local_oem": {
+      "url": "C:\\Program Files\\AnycubicSlicerNext\\resources\\profiles",
+      "origin": "installed_oem_system_resources",
+      "commit": null,
+      "file_count": 719,
+      "status": "COLLECTED_RAW"
+    },
+    "orca_2_3_0_runtime": {
+      "url": "docker://printfarm-offline-slicing-lab:latest/opt/orcaslicer/squashfs-root/resources/profiles",
+      "origin": "runtime_orca_2_3_0_image",
+      "commit": "OrcaSlicer-2.3.0",
+      "file_count": 6073,
+      "status": "COLLECTED_RAW"
+    }
+  },
+  "printers": {
+    "bambu:a1": {
+      "authoritativeSource": "bambu",
+      "pinnedCommit": "58a36385bf78ae1583071c22d962dd5bc1c915c7",
+      "repoMachineNameBeforeAudit": "Bambu Lab A1 0.4 nozzle",
+      "oemMachineName": "Bambu Lab A1 0.4 nozzle",
+      "oemMachineIdentityMismatch": false,
+      "oemStartGcodeLength": 12310,
+      "oemEndGcodeLength": 2902,
+      "machineFieldDiffs": [
+        {
+          "field": "printer_model",
+          "repoValue": null,
+          "oemValue": "Bambu Lab A1",
+          "oemRawValue": "Bambu Lab A1",
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "nozzle_type",
+          "repoValue": "stainless_steel",
+          "oemValue": null,
+          "oemRawValue": null,
+          "kind": "extra_or_fabricated_in_repo"
+        },
+        {
+          "field": "machine_max_acceleration_travel",
+          "repoValue": "12000",
+          "oemValue": "9000",
+          "oemRawValue": [
+            "9000",
+            "9000"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "z_hop_types",
+          "repoValue": "Spiral Lift",
+          "oemValue": "Auto Lift",
+          "oemRawValue": [
+            "Auto Lift"
+          ],
+          "kind": "value_mismatch"
+        }
+      ],
+      "plaFieldDiffs": [
+        {
+          "field": "textured_plate_temp",
+          "repoValue": null,
+          "oemValue": "65",
+          "oemRawValue": [
+            "65"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "textured_plate_temp_initial_layer",
+          "repoValue": null,
+          "oemValue": "65",
+          "oemRawValue": [
+            "65"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "slow_down_min_speed",
+          "repoValue": null,
+          "oemValue": "20",
+          "oemRawValue": [
+            "20"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "pressure_advance",
+          "repoValue": "0.02",
+          "oemValue": null,
+          "oemRawValue": null,
+          "kind": "extra_or_fabricated_in_repo"
+        },
+        {
+          "field": "enable_pressure_advance",
+          "repoValue": "1",
+          "oemValue": null,
+          "oemRawValue": null,
+          "kind": "extra_or_fabricated_in_repo"
+        }
+      ],
+      "petgFieldDiffs": [
+        {
+          "field": "filament_density",
+          "repoValue": "1.27",
+          "oemValue": "1.25",
+          "oemRawValue": [
+            "1.25"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "filament_flow_ratio",
+          "repoValue": "0.96",
+          "oemValue": "0.94",
+          "oemRawValue": [
+            "0.94"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "filament_max_volumetric_speed",
+          "repoValue": "18",
+          "oemValue": "13",
+          "oemRawValue": [
+            "13"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "textured_plate_temp",
+          "repoValue": null,
+          "oemValue": "70",
+          "oemRawValue": [
+            "70"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "textured_plate_temp_initial_layer",
+          "repoValue": null,
+          "oemValue": "70",
+          "oemRawValue": [
+            "70"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "fan_max_speed",
+          "repoValue": "60",
+          "oemValue": "50",
+          "oemRawValue": [
+            "50"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "overhang_fan_speed",
+          "repoValue": "90",
+          "oemValue": "50",
+          "oemRawValue": [
+            "50"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "close_fan_the_first_x_layers",
+          "repoValue": "2",
+          "oemValue": "3",
+          "oemRawValue": [
+            "3"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "slow_down_layer_time",
+          "repoValue": null,
+          "oemValue": "12",
+          "oemRawValue": [
+            "12"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "slow_down_min_speed",
+          "repoValue": null,
+          "oemValue": "10",
+          "oemRawValue": [
+            "10"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "pressure_advance",
+          "repoValue": "0.032",
+          "oemValue": null,
+          "oemRawValue": null,
+          "kind": "extra_or_fabricated_in_repo"
+        },
+        {
+          "field": "enable_pressure_advance",
+          "repoValue": "1",
+          "oemValue": null,
+          "oemRawValue": null,
+          "kind": "extra_or_fabricated_in_repo"
+        },
+        {
+          "field": "filament_retraction_length",
+          "repoValue": null,
+          "oemValue": "0.4",
+          "oemRawValue": [
+            "0.4"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "filament_z_hop_types",
+          "repoValue": null,
+          "oemValue": "Spiral Lift",
+          "oemRawValue": [
+            "Spiral Lift"
+          ],
+          "kind": "missing_in_repo"
+        }
+      ],
+      "processFieldDiffs": [
+        {
+          "field": "wall_generator",
+          "repoValue": "arachne",
+          "oemValue": "classic",
+          "oemRawValue": "classic",
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "sparse_infill_pattern",
+          "repoValue": "gyroid",
+          "oemValue": "grid",
+          "oemRawValue": "grid",
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "bridge_speed",
+          "repoValue": null,
+          "oemValue": "50",
+          "oemRawValue": [
+            "50"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "inner_wall_acceleration",
+          "repoValue": "6000",
+          "oemValue": "0",
+          "oemRawValue": [
+            "0"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "initial_layer_acceleration",
+          "repoValue": null,
+          "oemValue": "500",
+          "oemRawValue": [
+            "500"
+          ],
+          "kind": "missing_in_repo"
+        }
+      ],
+      "specsAudit": {
+        "repoBuildVolumeMm": {
+          "x": 256,
+          "y": 256,
+          "z": 256
+        },
+        "oemPrintableArea": [
+          "0x0",
+          "256x0",
+          "256x256",
+          "0x256"
+        ],
+        "oemPrintableHeight": "256",
+        "repoMaxChamberTemp": 0,
+        "oemSupportChamberTempControl": "0"
+      },
+      "chains": {
+        "machine": [
+          {
+            "rel": "BBL/machine/fdm_machine_common.json",
+            "name": "fdm_machine_common",
+            "type": "machine",
+            "sha256": "402718c005c067e4aafe1fd74cc5a27750996043e20fc908331e91ab2c1b2687"
+          },
+          {
+            "rel": "BBL/machine/fdm_bbl_3dp_001_common.json",
+            "name": "fdm_bbl_3dp_001_common",
+            "type": "machine",
+            "sha256": "fbd643afb4888fcd4b88db84b85f74a3729c15253e8d5f8e56bbb4b2c4eb99b4"
+          },
+          {
+            "rel": "BBL/machine/Bambu Lab A1 0.4 nozzle template machine_start_gcode.json",
+            "name": "Bambu Lab A1 0.4 nozzle template machine_start_gcode",
+            "sha256": "694800fed7630771ca7667020e6a00b692e2d48dbaed02afc29d306f9f9733a6"
+          },
+          {
+            "rel": "BBL/machine/Bambu Lab A1 0.4 nozzle template machine_end_gcode.json",
+            "name": "Bambu Lab A1 0.4 nozzle template machine_end_gcode",
+            "sha256": "0042232015ff5f21c688841ea46c05463cd82cf63780484a62590b321d7bbcc4"
+          },
+          {
+            "rel": "BBL/machine/Bambu Lab A1 0.4 nozzle template time_lapse_gcode.json",
+            "name": "Bambu Lab A1 0.4 nozzle template time_lapse_gcode",
+            "sha256": "7836c227a447425dde877a376ed66b20fb48dea506fd76337f0dea83ccedfd1c"
+          },
+          {
+            "rel": "BBL/machine/Bambu Lab A1 0.4 nozzle template change_filament_gcode.json",
+            "name": "Bambu Lab A1 0.4 nozzle template change_filament_gcode",
+            "sha256": "94e95164ff9ff7827d18c234d95e7414180053bab576055662829c588bc04c73"
+          },
+          {
+            "rel": "BBL/machine/Bambu Lab A1 0.4 nozzle template layer_change_gcode.json",
+            "name": "Bambu Lab A1 0.4 nozzle template layer_change_gcode",
+            "sha256": "913ef205643e8d8cda3e7556402999ff77298e34d7c8caaaa714aed0447d3cd4"
+          },
+          {
+            "rel": "BBL/machine/Bambu Lab A1 0.4 nozzle.json",
+            "name": "Bambu Lab A1 0.4 nozzle",
+            "type": "machine",
+            "sha256": "5f6ed48d3cccabd0d29f5ab460557f8126407a3fb992ff2ba13f4769c3076842"
+          }
+        ],
+        "pla": [
+          {
+            "rel": "BBL/filament/fdm_filament_common.json",
+            "name": "fdm_filament_common",
+            "type": "filament",
+            "sha256": "68e54331d80ddff4a4e2a4bb5aacc7e87af17f8af8ca08d2717a267dcb14f943"
+          },
+          {
+            "rel": "BBL/filament/fdm_filament_pla.json",
+            "name": "fdm_filament_pla",
+            "type": "filament",
+            "sha256": "bd730678488ac4beb470d30834d5ba945057bda5caf01cc3a761f41f96058774"
+          },
+          {
+            "rel": "BBL/filament/Bambu PLA Basic @base.json",
+            "name": "Bambu PLA Basic @base",
+            "type": "filament",
+            "sha256": "3dba85da42a2489169c2fd6e0f827eb274fd218287c1b5ae9ef8781139da5b8f"
+          },
+          {
+            "rel": "BBL/filament/Bambu PLA Basic @BBL A1.json",
+            "name": "Bambu PLA Basic @BBL A1",
+            "type": "filament",
+            "sha256": "3954d7f73a69fe8b5a376cadda08c6cc75c3540b876071535268cbd104df494b"
+          }
+        ],
+        "petg": [
+          {
+            "rel": "BBL/filament/fdm_filament_common.json",
+            "name": "fdm_filament_common",
+            "type": "filament",
+            "sha256": "68e54331d80ddff4a4e2a4bb5aacc7e87af17f8af8ca08d2717a267dcb14f943"
+          },
+          {
+            "rel": "BBL/filament/fdm_filament_pet.json",
+            "name": "fdm_filament_pet",
+            "type": "filament",
+            "sha256": "4d8140e781e339b1cb52293d0dd7114b95b020e710ddb2426505b87e5c9a0dd0"
+          },
+          {
+            "rel": "BBL/filament/Bambu PETG Basic @base.json",
+            "name": "Bambu PETG Basic @base",
+            "type": "filament",
+            "sha256": "8c9e10109bf441a5a1e8cf17dd91864927d4e334071bfa3244d5b91e2203fe4e"
+          },
+          {
+            "rel": "BBL/filament/Bambu PETG Basic @BBL A1.json",
+            "name": "Bambu PETG Basic @BBL A1",
+            "type": "filament",
+            "sha256": "b672ca26f4bffc5c996f37c938828f6b97fe907b22f9123f955de18c848e4a3d"
+          }
+        ],
+        "process": [
+          {
+            "rel": "BBL/process/fdm_process_common.json",
+            "name": "fdm_process_common",
+            "type": "process",
+            "sha256": "b2cada35ad8a1ccb623adbc312539f307ce5773f8d8ce3d3216724e29613fb9e"
+          },
+          {
+            "rel": "BBL/process/fdm_process_single_common.json",
+            "name": "fdm_process_single_common",
+            "type": "process",
+            "sha256": "bf51fc6f93c03ffd8a88cdcc3276d378bf8b0657ec43ed1a8644389f472e5a3f"
+          },
+          {
+            "rel": "BBL/process/fdm_process_single_0.20.json",
+            "name": "fdm_process_single_0.20",
+            "type": "process",
+            "sha256": "dc32f236bb0ae0d19560954a1beb87701dac4db85877f5f7c92b3a67315431c5"
+          },
+          {
+            "rel": "BBL/process/0.20mm Standard @BBL A1.json",
+            "name": "0.20mm Standard @BBL A1",
+            "type": "process",
+            "sha256": "991bba2baa1870609d62c26cf61cd02890e7f425b31fdbb24c8195113986e79c"
+          }
+        ]
+      }
+    },
+    "elegoo:cc1": {
+      "authoritativeSource": "elegoo",
+      "pinnedCommit": "2d507e39a96ab9562b35d06b23ef5df8fe613297",
+      "repoMachineNameBeforeAudit": "Elegoo Centauri Carbon 0.4 nozzle",
+      "oemMachineName": "Elegoo Centauri Carbon 0.4 nozzle",
+      "oemMachineIdentityMismatch": false,
+      "oemStartGcodeLength": 2706,
+      "oemEndGcodeLength": 678,
+      "machineFieldDiffs": [
+        {
+          "field": "printer_model",
+          "repoValue": null,
+          "oemValue": "Elegoo Centauri Carbon",
+          "oemRawValue": "Elegoo Centauri Carbon",
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "machine_max_acceleration_x",
+          "repoValue": null,
+          "oemValue": "20000",
+          "oemRawValue": [
+            "20000",
+            "20000"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "machine_max_acceleration_y",
+          "repoValue": null,
+          "oemValue": "20000",
+          "oemRawValue": [
+            "20000",
+            "20000"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "machine_max_acceleration_z",
+          "repoValue": null,
+          "oemValue": "500",
+          "oemRawValue": [
+            "500",
+            "200"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "machine_max_acceleration_e",
+          "repoValue": null,
+          "oemValue": "5000",
+          "oemRawValue": [
+            "5000",
+            "5000"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "machine_max_acceleration_extruding",
+          "repoValue": null,
+          "oemValue": "20000",
+          "oemRawValue": [
+            "20000",
+            "20000"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "machine_max_acceleration_retracting",
+          "repoValue": null,
+          "oemValue": "5000",
+          "oemRawValue": [
+            "5000",
+            "5000"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "machine_max_acceleration_travel",
+          "repoValue": null,
+          "oemValue": "20000",
+          "oemRawValue": [
+            "20000",
+            "20000"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "machine_max_speed_x",
+          "repoValue": null,
+          "oemValue": "500",
+          "oemRawValue": [
+            "500",
+            "200"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "machine_max_speed_y",
+          "repoValue": null,
+          "oemValue": "500",
+          "oemRawValue": [
+            "500",
+            "200"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "machine_max_speed_z",
+          "repoValue": null,
+          "oemValue": "20",
+          "oemRawValue": [
+            "20",
+            "20"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "machine_max_speed_e",
+          "repoValue": null,
+          "oemValue": "30",
+          "oemRawValue": [
+            "30",
+            "30"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "machine_max_jerk_x",
+          "repoValue": null,
+          "oemValue": "9",
+          "oemRawValue": [
+            "9",
+            "9"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "machine_max_jerk_y",
+          "repoValue": null,
+          "oemValue": "9",
+          "oemRawValue": [
+            "9",
+            "9"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "machine_max_jerk_z",
+          "repoValue": null,
+          "oemValue": "3",
+          "oemRawValue": [
+            "3",
+            "3"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "machine_max_jerk_e",
+          "repoValue": null,
+          "oemValue": "2.5",
+          "oemRawValue": [
+            "2.5",
+            "2.5"
+          ],
+          "kind": "missing_in_repo"
+        }
+      ],
+      "plaFieldDiffs": [],
+      "petgFieldDiffs": [],
+      "processFieldDiffs": [],
+      "specsAudit": {
+        "repoBuildVolumeMm": {
+          "x": 256,
+          "y": 256,
+          "z": 256
+        },
+        "oemPrintableArea": [
+          "0x0",
+          "256x0",
+          "256x256",
+          "0x256"
+        ],
+        "oemPrintableHeight": "256",
+        "repoMaxChamberTemp": 60,
+        "oemSupportChamberTempControl": "0"
+      },
+      "chains": {
+        "machine": [
+          {
+            "rel": "Elegoo/machine/fdm_machine_common.json",
+            "name": "fdm_machine_common",
+            "type": "machine",
+            "sha256": "cb756c2556039eb86ee260e4e067da38f848b47e84467bd117674b56f9887690"
+          },
+          {
+            "rel": "Elegoo/machine/fdm_elegoo_3dp_001_common.json",
+            "name": "fdm_elegoo_3dp_001_common",
+            "type": "machine",
+            "sha256": "29cf521500be03ab34f15c978367508ff4bdbe7523aae39c55fb09ffc06b42cf"
+          },
+          {
+            "rel": "Elegoo/machine/ECC/Elegoo Centauri Carbon 0.4 nozzle.json",
+            "name": "Elegoo Centauri Carbon 0.4 nozzle",
+            "type": "machine",
+            "sha256": "2a21ff46a4b245754e057b230c995f7c49f6b2100d0992afad47d295f1e6cf15"
+          }
+        ],
+        "pla": [
+          {
+            "rel": "Elegoo/filament/fdm_filament_common.json",
+            "name": "fdm_filament_common",
+            "type": "filament",
+            "sha256": "c95391c6f42a69ee8c0dcf63dc2cc2d9310c7d6c3add398fd57353cacf423a46"
+          },
+          {
+            "rel": "Elegoo/filament/fdm_filament_pla.json",
+            "name": "fdm_filament_pla",
+            "type": "filament",
+            "sha256": "20e1726b3ab688ae94c339d4a5295bfd0ee000d561c4db5989f99b048b18e1ac"
+          },
+          {
+            "rel": "Elegoo/filament/BASE/Elegoo PLA @base.json",
+            "name": "Elegoo PLA @base",
+            "type": "filament",
+            "sha256": "1bb720fe029afc2f59605b6b426d111dfed2360d9ad14471cee47e9591f211bd"
+          },
+          {
+            "rel": "Elegoo/filament/ECC/Elegoo PLA @ECC.json",
+            "name": "Elegoo PLA @ECC",
+            "type": "filament",
+            "sha256": "641aafb7e20a41740beb6ac8f782845c138349d490a8cd02c23680f22782f12b"
+          }
+        ],
+        "petg": [
+          {
+            "rel": "Elegoo/filament/fdm_filament_common.json",
+            "name": "fdm_filament_common",
+            "type": "filament",
+            "sha256": "c95391c6f42a69ee8c0dcf63dc2cc2d9310c7d6c3add398fd57353cacf423a46"
+          },
+          {
+            "rel": "Elegoo/filament/fdm_filament_pet.json",
+            "name": "fdm_filament_pet",
+            "type": "filament",
+            "sha256": "9a3795c9547fbd97edbe6204e90f43f72f97a8caef60d69370fc9469e42f1f13"
+          },
+          {
+            "rel": "Elegoo/filament/BASE/Elegoo PETG @base.json",
+            "name": "Elegoo PETG @base",
+            "type": "filament",
+            "sha256": "06bdfc45fe30772457f407f787abc29ffa70da08282a87dc1cbd143c6fdfa8fa"
+          },
+          {
+            "rel": "Elegoo/filament/ECC/Elegoo PETG @ECC.json",
+            "name": "Elegoo PETG @ECC",
+            "type": "filament",
+            "sha256": "ab049839672d7a5a4f7d11760b96beb7d2061f7f6628319794535f2319fec923"
+          }
+        ],
+        "process": [
+          {
+            "rel": "Elegoo/process/fdm_process_common.json",
+            "name": "fdm_process_common",
+            "type": "process",
+            "sha256": "d73bb482543dbcde96ecbe21371592ebaf0a66db97f9b97f43af0e35fc6e7bd9"
+          },
+          {
+            "rel": "Elegoo/process/fdm_process_elegoo_common.json",
+            "name": "fdm_process_elegoo_common",
+            "type": "process",
+            "sha256": "0df960d98a7240037ee4355384ad2f5ea41de8b59c2b96a5174e4ffa7c330891"
+          },
+          {
+            "rel": "Elegoo/process/fdm_process_elegoo_04020.json",
+            "name": "fdm_process_elegoo_04020",
+            "type": "process",
+            "sha256": "802488f22365e940ce00206b62cdce67bda3c944c843a99f80cd331d9d0f5c6d"
+          },
+          {
+            "rel": "Elegoo/process/ECC/0.20mm Standard @Elegoo CC 0.4 nozzle.json",
+            "name": "0.20mm Standard @Elegoo CC 0.4 nozzle",
+            "type": "process",
+            "sha256": "5693033d3bcafd997084ae6f21da4053a001f124b660f0603d75c3b06828c6cb"
+          }
+        ]
+      }
+    },
+    "anycubic:kobra-x": {
+      "authoritativeSource": "anycubic_local_oem",
+      "pinnedCommit": "installed_oem_1.3.2611.15",
+      "repoMachineNameBeforeAudit": "Anycubic Kobra X 0.4 nozzle",
+      "oemMachineName": "Anycubic Kobra X 0.4 nozzle",
+      "oemMachineIdentityMismatch": false,
+      "oemStartGcodeLength": 524,
+      "oemEndGcodeLength": 125,
+      "machineFieldDiffs": [
+        {
+          "field": "printer_model",
+          "repoValue": null,
+          "oemValue": "Anycubic Kobra X",
+          "oemRawValue": "Anycubic Kobra X",
+          "kind": "missing_in_repo"
+        }
+      ],
+      "plaFieldDiffs": [
+        {
+          "field": "nozzle_temperature_initial_layer",
+          "repoValue": "220",
+          "oemValue": "215",
+          "oemRawValue": [
+            "215"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "fan_min_speed",
+          "repoValue": "60",
+          "oemValue": "80",
+          "oemRawValue": [
+            "80"
+          ],
+          "kind": "value_mismatch"
+        }
+      ],
+      "petgFieldDiffs": [
+        {
+          "field": "filament_density",
+          "repoValue": "1.27",
+          "oemValue": "1.23",
+          "oemRawValue": [
+            "1.23"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "filament_flow_ratio",
+          "repoValue": "0.95",
+          "oemValue": "0.96",
+          "oemRawValue": [
+            "0.96"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "filament_max_volumetric_speed",
+          "repoValue": "11",
+          "oemValue": "8",
+          "oemRawValue": [
+            "8"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "nozzle_temperature",
+          "repoValue": "235",
+          "oemValue": "230",
+          "oemRawValue": [
+            "230"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "nozzle_temperature_initial_layer",
+          "repoValue": "240",
+          "oemValue": "230",
+          "oemRawValue": [
+            "230"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "fan_min_speed",
+          "repoValue": "25",
+          "oemValue": "15",
+          "oemRawValue": [
+            "15"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "fan_max_speed",
+          "repoValue": "55",
+          "oemValue": "80",
+          "oemRawValue": [
+            "80"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "overhang_fan_speed",
+          "repoValue": "75",
+          "oemValue": "90",
+          "oemRawValue": [
+            "90"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "slow_down_layer_time",
+          "repoValue": "8",
+          "oemValue": "10",
+          "oemRawValue": [
+            "10"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "slow_down_min_speed",
+          "repoValue": "18",
+          "oemValue": "20",
+          "oemRawValue": [
+            "20"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "pressure_advance",
+          "repoValue": "0.042",
+          "oemValue": "0.04",
+          "oemRawValue": [
+            "0.04"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "filament_retraction_length",
+          "repoValue": "1.5",
+          "oemValue": null,
+          "oemRawValue": [
+            "nil"
+          ],
+          "kind": "extra_or_fabricated_in_repo"
+        }
+      ],
+      "processFieldDiffs": [
+        {
+          "field": "bridge_speed",
+          "repoValue": "50",
+          "oemValue": "30",
+          "oemRawValue": "30",
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "default_acceleration",
+          "repoValue": "6500",
+          "oemValue": "6000",
+          "oemRawValue": "6000",
+          "kind": "value_mismatch"
+        }
+      ],
+      "specsAudit": {
+        "repoBuildVolumeMm": {
+          "x": 260,
+          "y": 260,
+          "z": 260
+        },
+        "oemPrintableArea": [
+          "0x0",
+          "260x0",
+          "260x260",
+          "0x260"
+        ],
+        "oemPrintableHeight": "260",
+        "repoMaxChamberTemp": 0,
+        "oemSupportChamberTempControl": "0"
+      },
+      "chains": {
+        "machine": [
+          {
+            "rel": "Anycubic/machine/Anycubic Kobra X 0.4 nozzle.json",
+            "name": "Anycubic Kobra X 0.4 nozzle",
+            "type": "machine",
+            "sha256": "16f0315383b03bfe4ffb39a1d4dbdfeeba5ef38f4e738f344469e66a90246c9c"
+          }
+        ],
+        "pla": [
+          {
+            "rel": "Anycubic/filament/Anycubic PLA @Anycubic Kobra X 0.4 nozzle.json",
+            "name": "Anycubic PLA @Anycubic Kobra X 0.4 nozzle",
+            "type": "filament",
+            "sha256": "eaf4cc7c128737e5cd8d63e2ed1f5ec356a694650fd57e1009ff960bde1e57d3"
+          }
+        ],
+        "petg": [
+          {
+            "rel": "Anycubic/filament/Anycubic PETG @Anycubic Kobra X 0.4 nozzle.json",
+            "name": "Anycubic PETG @Anycubic Kobra X 0.4 nozzle",
+            "type": "filament",
+            "sha256": "b65d07cd74eca3c179a56a87b75b48f522855ed45e5329c2910adb61102b2b69"
+          }
+        ],
+        "process": [
+          {
+            "rel": "Anycubic/process/0.20mm Standard @Anycubic Kobra X 0.4 nozzle.json",
+            "name": "0.20mm Standard @Anycubic Kobra X 0.4 nozzle",
+            "type": "process",
+            "sha256": "1e5dfe1f86f1d53a8fb302fa6fc361acead459889b32102df31cab51cb81de4f"
+          }
+        ]
+      }
+    },
+    "flashforge:creator-5": {
+      "authoritativeSource": "orca",
+      "pinnedCommit": "fe7e56120b2fd8efc19cf6cdb671cb500bf8ad62",
+      "repoMachineNameBeforeAudit": "FlashForge Creator 5 Pro 0.4 nozzle",
+      "oemMachineName": "Flashforge Creator 5 0.4 nozzle",
+      "oemMachineIdentityMismatch": true,
+      "oemStartGcodeLength": 633,
+      "oemEndGcodeLength": 36,
+      "machineFieldDiffs": [
+        {
+          "field": "printer_model",
+          "repoValue": null,
+          "oemValue": "Flashforge Creator 5",
+          "oemRawValue": "Flashforge Creator 5",
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "machine_max_acceleration_z",
+          "repoValue": "1000",
+          "oemValue": "300",
+          "oemRawValue": [
+            "300",
+            "500",
+            "300",
+            "500",
+            "300",
+            "500",
+            "300",
+            "500"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "machine_max_acceleration_e",
+          "repoValue": "6000",
+          "oemValue": "5000",
+          "oemRawValue": [
+            "5000",
+            "5000",
+            "5000",
+            "5000",
+            "5000",
+            "5000",
+            "5000",
+            "5000"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "machine_max_acceleration_retracting",
+          "repoValue": "6000",
+          "oemValue": "5000",
+          "oemRawValue": [
+            "5000",
+            "5000",
+            "5000",
+            "5000",
+            "5000",
+            "5000",
+            "5000",
+            "5000"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "machine_max_acceleration_travel",
+          "repoValue": "30000",
+          "oemValue": "20000",
+          "oemRawValue": [
+            "20000",
+            "20000",
+            "20000",
+            "20000",
+            "20000",
+            "20000",
+            "20000",
+            "20000"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "machine_max_speed_z",
+          "repoValue": "30",
+          "oemValue": "20",
+          "oemRawValue": [
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20",
+            "20"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "machine_max_speed_e",
+          "repoValue": "60",
+          "oemValue": "30",
+          "oemRawValue": [
+            "30",
+            "30",
+            "30",
+            "30",
+            "30",
+            "30",
+            "30",
+            "30"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "machine_max_jerk_x",
+          "repoValue": "12",
+          "oemValue": "9",
+          "oemRawValue": [
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "machine_max_jerk_y",
+          "repoValue": "12",
+          "oemValue": "9",
+          "oemRawValue": [
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9",
+            "9"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "machine_max_jerk_e",
+          "repoValue": "3",
+          "oemValue": "2.5",
+          "oemRawValue": [
+            "2.5",
+            "2.5",
+            "2.5",
+            "2.5",
+            "2.5",
+            "2.5",
+            "2.5",
+            "2.5"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "retraction_speed",
+          "repoValue": "35",
+          "oemValue": "30",
+          "oemRawValue": [
+            "30",
+            "30",
+            "30",
+            "30"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "deretraction_speed",
+          "repoValue": "35",
+          "oemValue": "30",
+          "oemRawValue": [
+            "30",
+            "30",
+            "30",
+            "30"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "retraction_minimum_travel",
+          "repoValue": "1",
+          "oemValue": "2",
+          "oemRawValue": [
+            "2",
+            "2",
+            "2",
+            "2"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "wipe_distance",
+          "repoValue": "1.5",
+          "oemValue": "2",
+          "oemRawValue": [
+            "2",
+            "2",
+            "2",
+            "2"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "support_air_filtration",
+          "repoValue": "1",
+          "oemValue": "0",
+          "oemRawValue": "0",
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "support_chamber_temp_control",
+          "repoValue": "1",
+          "oemValue": "0",
+          "oemRawValue": "0",
+          "kind": "value_mismatch"
+        }
+      ],
+      "plaFieldDiffs": [
+        {
+          "field": "filament_max_volumetric_speed",
+          "repoValue": "24",
+          "oemValue": "21",
+          "oemRawValue": [
+            "21"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "nozzle_temperature",
+          "repoValue": "215",
+          "oemValue": "210",
+          "oemRawValue": [
+            "210"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "hot_plate_temp",
+          "repoValue": "60",
+          "oemValue": "65",
+          "oemRawValue": [
+            "65"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "hot_plate_temp_initial_layer",
+          "repoValue": "60",
+          "oemValue": "65",
+          "oemRawValue": [
+            "65"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "textured_plate_temp",
+          "repoValue": null,
+          "oemValue": "65",
+          "oemRawValue": [
+            "65"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "textured_plate_temp_initial_layer",
+          "repoValue": null,
+          "oemValue": "65",
+          "oemRawValue": [
+            "65"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "fan_max_speed",
+          "repoValue": "100",
+          "oemValue": "70",
+          "oemRawValue": [
+            "70"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "slow_down_layer_time",
+          "repoValue": "6",
+          "oemValue": "8",
+          "oemRawValue": [
+            "8"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "slow_down_min_speed",
+          "repoValue": null,
+          "oemValue": "20",
+          "oemRawValue": [
+            "20"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "pressure_advance",
+          "repoValue": "0.02",
+          "oemValue": "0.025",
+          "oemRawValue": [
+            "0.025"
+          ],
+          "kind": "value_mismatch"
+        }
+      ],
+      "petgFieldDiffs": [
+        {
+          "field": "filament_flow_ratio",
+          "repoValue": "0.96",
+          "oemValue": "0.98",
+          "oemRawValue": [
+            "0.98"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "filament_max_volumetric_speed",
+          "repoValue": "20",
+          "oemValue": "18",
+          "oemRawValue": [
+            "18"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "nozzle_temperature",
+          "repoValue": "245",
+          "oemValue": "235",
+          "oemRawValue": [
+            "235"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "nozzle_temperature_initial_layer",
+          "repoValue": "245",
+          "oemValue": "235",
+          "oemRawValue": [
+            "235"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "hot_plate_temp",
+          "repoValue": "75",
+          "oemValue": "85",
+          "oemRawValue": [
+            "85"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "hot_plate_temp_initial_layer",
+          "repoValue": "75",
+          "oemValue": "85",
+          "oemRawValue": [
+            "85"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "textured_plate_temp",
+          "repoValue": null,
+          "oemValue": "85",
+          "oemRawValue": [
+            "85"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "textured_plate_temp_initial_layer",
+          "repoValue": null,
+          "oemValue": "85",
+          "oemRawValue": [
+            "85"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "fan_max_speed",
+          "repoValue": "60",
+          "oemValue": "50",
+          "oemRawValue": [
+            "50"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "overhang_fan_speed",
+          "repoValue": "90",
+          "oemValue": "100",
+          "oemRawValue": [
+            "100"
+          ],
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "slow_down_layer_time",
+          "repoValue": null,
+          "oemValue": "8",
+          "oemRawValue": [
+            "8"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "slow_down_min_speed",
+          "repoValue": null,
+          "oemValue": "20",
+          "oemRawValue": [
+            "20"
+          ],
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "pressure_advance",
+          "repoValue": "0.03",
+          "oemValue": "0.0325",
+          "oemRawValue": [
+            "0.0325"
+          ],
+          "kind": "value_mismatch"
+        }
+      ],
+      "processFieldDiffs": [
+        {
+          "field": "initial_layer_print_height",
+          "repoValue": "0.2",
+          "oemValue": "0.25",
+          "oemRawValue": "0.25",
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "wall_generator",
+          "repoValue": "arachne",
+          "oemValue": "classic",
+          "oemRawValue": "classic",
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "top_shell_layers",
+          "repoValue": "4",
+          "oemValue": "5",
+          "oemRawValue": "5",
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "sparse_infill_pattern",
+          "repoValue": "gyroid",
+          "oemValue": "grid",
+          "oemRawValue": "grid",
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "sparse_infill_speed",
+          "repoValue": "300",
+          "oemValue": "270",
+          "oemRawValue": "270",
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "travel_speed",
+          "repoValue": "600",
+          "oemValue": "500",
+          "oemRawValue": "500",
+          "kind": "value_mismatch"
+        },
+        {
+          "field": "bridge_speed",
+          "repoValue": null,
+          "oemValue": "25",
+          "oemRawValue": "25",
+          "kind": "missing_in_repo"
+        },
+        {
+          "field": "initial_layer_acceleration",
+          "repoValue": null,
+          "oemValue": "500",
+          "oemRawValue": "500",
+          "kind": "missing_in_repo"
+        }
+      ],
+      "specsAudit": {
+        "repoBuildVolumeMm": {
+          "x": 256,
+          "y": 256,
+          "z": 256
+        },
+        "oemPrintableArea": [
+          "0x0",
+          "256x0",
+          "256x256",
+          "0x256"
+        ],
+        "oemPrintableHeight": "256",
+        "repoMaxChamberTemp": 0,
+        "oemSupportChamberTempControl": "0"
+      },
+      "chains": {
+        "machine": [
+          {
+            "rel": "Flashforge/machine/fdm_machine_common.json",
+            "name": "fdm_machine_common",
+            "type": "machine",
+            "sha256": "935e328714e41c4e8e57d9d77c6893f252e1f6223aba3615a08a9f05d43e6211"
+          },
+          {
+            "rel": "Flashforge/machine/fdm_flashforge_common.json",
+            "name": "fdm_flashforge_common",
+            "type": "machine",
+            "sha256": "e6b82f545a1e7fee49a9f72189fafcbef27e1c3f0b32741df20f4d6fdc2c04d6"
+          },
+          {
+            "rel": "Flashforge/machine/fdm_adventurer5m_common.json",
+            "name": "fdm_adventurer5m_common",
+            "type": "machine",
+            "sha256": "3fb8fdf34ce64381f848534d56d9aab9f68525924225f4289060819938d933bc"
+          },
+          {
+            "rel": "Flashforge/machine/Flashforge Adventurer 5M Pro 0.4 Nozzle.json",
+            "name": "Flashforge Adventurer 5M Pro 0.4 Nozzle",
+            "type": "machine",
+            "sha256": "6b96286bdb7d5a2461c10cba5de029d71c103f4afd2c7ddf51175d6f7b5277b8"
+          },
+          {
+            "rel": "Flashforge/machine/Flashforge Creator 5 0.4 nozzle.json",
+            "name": "Flashforge Creator 5 0.4 nozzle",
+            "type": "machine",
+            "sha256": "4e1dc566a93f7ba0a26a10684cb449cb6f072693218ee47ef82c767fc19f6d51"
+          }
+        ],
+        "pla": [
+          {
+            "rel": "OrcaFilamentLibrary/filament/base/fdm_filament_common.json",
+            "name": "fdm_filament_common",
+            "type": "filament",
+            "sha256": "42a8cc5ebda25d62c0bfcc4794b9d0a1fdc6e02940ac27f1ac7dfec7896fab77"
+          },
+          {
+            "rel": "OrcaFilamentLibrary/filament/base/fdm_filament_pla.json",
+            "name": "fdm_filament_pla",
+            "type": "filament",
+            "sha256": "7be043706f100e9e605b2187fcba7ed35180f1f3e71c4544b824822716a4313e"
+          },
+          {
+            "rel": "OrcaFilamentLibrary/filament/Generic PLA @System.json",
+            "name": "Generic PLA @System",
+            "type": "filament",
+            "sha256": "0402203137f58e1c1f2ec35c2e82f9278ed43ec53ef23f307b6fb32c5b0e7d84"
+          },
+          {
+            "rel": "Flashforge/filament/Flashforge HS PLA @FF C5.json",
+            "name": "Flashforge HS PLA @FF C5",
+            "type": "filament",
+            "sha256": "5bfad1e2388f79c2d8515e616bd2e2c03bcc33854b8516ebcdf49d7ae71fbc2d"
+          }
+        ],
+        "petg": [
+          {
+            "rel": "OrcaFilamentLibrary/filament/base/fdm_filament_common.json",
+            "name": "fdm_filament_common",
+            "type": "filament",
+            "sha256": "42a8cc5ebda25d62c0bfcc4794b9d0a1fdc6e02940ac27f1ac7dfec7896fab77"
+          },
+          {
+            "rel": "OrcaFilamentLibrary/filament/base/fdm_filament_pet.json",
+            "name": "fdm_filament_pet",
+            "type": "filament",
+            "sha256": "40a8065f7b245aae9f66ae359e866f656fb53eb15a2221353f071b005eeea392"
+          },
+          {
+            "rel": "OrcaFilamentLibrary/filament/Generic PETG HF @base.json",
+            "name": "Generic PETG HF @base",
+            "type": "filament",
+            "sha256": "11b8cb2d4c0f45102d1d98682ebda0a84479baaa3af8dba4d392fc2214e65d23"
+          },
+          {
+            "rel": "OrcaFilamentLibrary/filament/Generic PETG HF @System.json",
+            "name": "Generic PETG HF @System",
+            "type": "filament",
+            "sha256": "281d0fdbb474519d21027c7457b1502584454c44c0ada83825afa83c5aa2c6f9"
+          },
+          {
+            "rel": "Flashforge/filament/Flashforge HS PETG @FF C5.json",
+            "name": "Flashforge HS PETG @FF C5",
+            "type": "filament",
+            "sha256": "1f9c23035c816710fb9fef8fc0ee5159829b254ed1d1dd9cfdd621124a335da0"
+          }
+        ],
+        "process": [
+          {
+            "rel": "Flashforge/process/fdm_process_common.json",
+            "name": "fdm_process_common",
+            "type": "process",
+            "sha256": "162a03e5fecea86861fe9672099760de367387a9d8cad82540fd2b4b7d803c6d"
+          },
+          {
+            "rel": "Flashforge/process/fdm_process_flashforge_common.json",
+            "name": "fdm_process_flashforge_common",
+            "type": "process",
+            "sha256": "201c265c02d14d48851b6d88285b36e4cb0825b7736b155536ec34305682f37f"
+          },
+          {
+            "rel": "Flashforge/process/fdm_process_flashforge_0.20.json",
+            "name": "fdm_process_flashforge_0.20",
+            "type": "process",
+            "sha256": "7135d43fa82c7c80dd683d42723f654fad5196ea585eb3310e19b42fa7c3a336"
+          },
+          {
+            "rel": "Flashforge/process/0.20mm Standard @Flashforge AD5M Pro 0.4 Nozzle.json",
+            "name": "0.20mm Standard @Flashforge AD5M Pro 0.4 Nozzle",
+            "type": "process",
+            "sha256": "9cace16831666445df33d0d79cefea1d8399e7ed78edfa9a2186956a327e8cc7"
+          },
+          {
+            "rel": "Flashforge/process/0.20mm Standard @FF C5.json",
+            "name": "0.20mm Standard @FF C5",
+            "type": "process",
+            "sha256": "5ad8794571a150b0dbb3508cf808c299fd3e0ff4749eb64a3f3b2d2fa4d40380"
+          }
+        ]
+      }
+    }
+  }
+}

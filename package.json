@@ -8,6 +8,8 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
+    "lint": "biome lint src slicer-worker",
+    "lint:fix": "biome check --write src slicer-worker",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:push": "prisma db push",
@@ -22,6 +24,7 @@
     "@nestjs/websockets": "^11.1.0",
     "@prisma/client": "^6.6.0",
     "dotenv": "^16.5.0",
+    "jpeg-js": "^0.4.4",
     "mqtt": "^5.16.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
@@ -29,6 +32,7 @@
     "zod": "^3.24.3"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
     "@nestjs/cli": "^11.0.7",
     "@types/express": "^5.0.1",
     "@types/node": "^22.15.0",

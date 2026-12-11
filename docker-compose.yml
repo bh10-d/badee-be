@@ -31,5 +31,24 @@ services:
       - "${MEDIAMTX_BIND:-127.0.0.1}:${MEDIAMTX_HLS_PORT:-6888}:8888"
       - "${MEDIAMTX_BIND:-127.0.0.1}:${MEDIAMTX_WEBRTC_PORT:-6889}:8889"
 
+  slicer-worker:
+    build:
+      context: ./slicer-worker
+      dockerfile: ${SLICER_DOCKERFILE:-Dockerfile}
+    container_name: printfarm-slicer-worker
+    restart: unless-stopped
+    mem_limit: ${SLICER_MEM_LIMIT:-3g}
+    cpus: ${SLICER_CPUS:-2.0}
+    environment:
+      PORT: "6010"
+      SLICER_CONCURRENCY: "${SLICER_CONCURRENCY:-2}"
+      SLICER_THREADS_PER_JOB: "${SLICER_THREADS_PER_JOB:-2}"
+      SLICER_TIMEOUT_MS: "${SLICER_TIMEOUT_MS:-90000}"
+      SLICER_SHARED_DIR: "/shared/slicer-spool"
+    volumes:
+      - ./storage/slicer-spool:/shared/slicer-spool
+    ports:
+      - "${SLICER_BIND:-127.0.0.1}:${SLICER_PORT:-6010}:6010"
+
 volumes:
   printfarm-pgdata:

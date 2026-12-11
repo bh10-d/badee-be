@@ -1,0 +1,229 @@
+{
+  "generatedAt": "2026-12-11T11:30:55.554Z",
+  "phase": "11.2_final_data_integrity_gate_real_model_smoke_test",
+  "benchmarkMode": "OEM_NATIVE_BENCHMARK",
+  "engineVersion": "OrcaSlicer 2.3.0",
+  "networkMode": "docker --network none --cpus 4 --memory 4g (100% offline)",
+  "registryDigest": "4686db72be753770184e8d5bef4478fb59381c12179eed6393b9c082cea90295",
+  "models": [
+    {
+      "filename": "mechanical-overhang-bracket.stl",
+      "bytes": 3684
+    },
+    {
+      "filename": "slender-bridge-tower.stl",
+      "bytes": 3084
+    },
+    {
+      "filename": "decorative-bust-mini.stl",
+      "bytes": 44084
+    },
+    {
+      "filename": "precision-gear-housing.stl",
+      "bytes": 32084
+    },
+    {
+      "filename": "thin-wall-enclosure.stl",
+      "bytes": 4284
+    }
+  ],
+  "matrixCoverage": {
+    "modelsDiscoveredValid": 5,
+    "eligibleContexts": 29,
+    "blockedContexts": 3,
+    "eligibleCells": 145,
+    "excludedCells": 15,
+    "plannedMaxSlices": 435,
+    "hardGlobalMaxAttemptsCap": 435,
+    "actualTotalExperimentsCommitted": 435,
+    "withinGlobalCap": true
+  },
+  "resumeAndGuardrailsProof": {
+    "pass1Cap": 60,
+    "pass1DurationSec": 376,
+    "pass1Committed": 60,
+    "pass1StoppedByGlobalAttemptBudget": true,
+    "pass2Cap": 435,
+    "pass2DurationSec": 1085.6,
+    "pass2ContextsResumedFromCheckpoint": 4,
+    "reconcilePassContextsResumedFromCheckpoint": 29,
+    "pass2NewAttemptsExecuted": 375,
+    "pass2TotalCommittedCumulative": 435,
+    "zeroDuplicateReworkVerified": true,
+    "tempCleanupReclaimedBytesTotal": 3181091,
+    "leftoverTempFilesCount": 0
+  },
+  "criticalMetricCompleteness": {
+    "totalExperiments": 435,
+    "effectiveCount": 353,
+    "effectiveComplete9MetricsCount": 353,
+    "completenessRatePercent": 100,
+    "ragEligibleCount": 203,
+    "manifestCompletenessSummary": {
+      "effectiveTotal": 353,
+      "effectiveCompleteCount": 353,
+      "effectiveIncompleteCount": 0,
+      "ragEligibleCount": 203
+    },
+    "allPhysicalQcUnknown": true,
+    "allBenchmarkTaggedOemNative": true,
+    "distinctFilamentProfileIdentitiesCount": 16,
+    "distinctFilamentProfileIdentities": [
+      "Anycubic::Anycubic PETG @Anycubic Kobra X 0.25 nozzle::b8bdca7f0e2d",
+      "Anycubic::Anycubic PETG @Anycubic Kobra X 0.4 nozzle::b65d07cd74ec",
+      "Anycubic::Anycubic PETG @Anycubic Kobra X 0.6 nozzle::8aaa5fa71c66",
+      "Anycubic::Anycubic PETG @Anycubic Kobra X 0.8 nozzle::dddeedf6c2d4",
+      "Anycubic::Anycubic PLA @Anycubic Kobra X 0.25 nozzle::e206820b264c",
+      "Anycubic::Anycubic PLA @Anycubic Kobra X 0.4 nozzle::eaf4cc7c1287",
+      "Anycubic::Anycubic PLA @Anycubic Kobra X 0.6 nozzle::083cc188d8cf",
+      "Bambu Lab::Bambu PETG Basic @BBL A1 0.2 nozzle::09a851db8b93",
+      "Bambu Lab::Bambu PETG Basic @BBL A1 0.8 nozzle::348979dcacba",
+      "Bambu Lab::Bambu PETG Basic @BBL A1::b672ca26f4bf",
+      "Bambu Lab::Bambu PLA Basic @BBL A1 0.2 nozzle::48c87b091695",
+      "Bambu Lab::Bambu PLA Basic @BBL A1::3954d7f73a69",
+      "Elegoo::Elegoo PETG @ECC::ab049839672d",
+      "Elegoo::Elegoo PLA @ECC::641aafb7e20a",
+      "Flashforge::Flashforge HS PETG @FF C5::1f9c23035c81",
+      "Flashforge::Flashforge HS PLA @FF C5::5bfad1e2388f"
+    ]
+  },
+  "candidateEffectiveness": {
+    "lifecycleBreakdown": {
+      "effective": 353,
+      "no_op": 18,
+      "duplicate": 24,
+      "safety_rejected": 40
+    },
+    "strategyBreakdown": {
+      "immutable_baseline": 145,
+      "adaptive_balanced": 145,
+      "quality_surface_focused": 92,
+      "efficiency_fast_material": 53
+    },
+    "failuresRecordedCount": 40,
+    "perPrinterStats": {
+      "anycubic:kobra-x": {
+        "total": 105,
+        "effective": 90,
+        "complete9": 90,
+        "adaptiveNonBaseline": 70
+      },
+      "bambu:a1": {
+        "total": 120,
+        "effective": 96,
+        "complete9": 96,
+        "adaptiveNonBaseline": 80
+      },
+      "elegoo:cc1": {
+        "total": 120,
+        "effective": 105,
+        "complete9": 105,
+        "adaptiveNonBaseline": 80
+      },
+      "flashforge:creator-5": {
+        "total": 90,
+        "effective": 62,
+        "complete9": 62,
+        "adaptiveNonBaseline": 60
+      }
+    }
+  },
+  "profileAndSplitIsolation": {
+    "concurrentProfileIsolationViolationsCount": 0,
+    "concurrentProfileIsolationViolations": [],
+    "crossContextSplitViolationsCount": 0,
+    "crossContextSplitViolations": [],
+    "pinnedGlobalSplitManifestId": "gsm_1796985154766_219730",
+    "pinnedSplitsByModel": [
+      {
+        "stlSha256": "fe71d81a7bf6bdccb403ed92ad6741bce3946462a88e92c45c2791d5c2468dbb",
+        "modelFamilyId": "fam_fe71d81a7b",
+        "datasetSplit": "development",
+        "canonicalFilename": "decorative-bust-mini.stl"
+      },
+      {
+        "stlSha256": "e6ec1f2cf7f5acadc8ec0ab2fb0df0099e324b4ea3a7ceb00a007ac056714b74",
+        "modelFamilyId": "fam_e6ec1f2cf7",
+        "datasetSplit": "development",
+        "canonicalFilename": "mechanical-overhang-bracket.stl"
+      },
+      {
+        "stlSha256": "1feb655fe3c5e5ed33b7607c395fc19bb91171fa789368f87399c7d4164db7fc",
+        "modelFamilyId": "fam_1feb655fe3",
+        "datasetSplit": "development",
+        "canonicalFilename": "precision-gear-housing.stl"
+      },
+      {
+        "stlSha256": "cafac4814b15541028339c3da0f48921275d61ebcde6d3620450cb4c4d3efe46",
+        "modelFamilyId": "fam_cafac4814b",
+        "datasetSplit": "held_out",
+        "canonicalFilename": "slender-bridge-tower.stl"
+      },
+      {
+        "stlSha256": "74a7de08ce7da496709e9f9f16ac66b67f80c5f8140e46870517899619648e93",
+        "modelFamilyId": "fam_74a7de08ce",
+        "datasetSplit": "validation",
+        "canonicalFilename": "thin-wall-enclosure.stl"
+      }
+    ]
+  },
+  "resourceConsumption": {
+    "scanDurationSec": 1.2,
+    "pass1DurationSec": 376,
+    "pass2DurationSec": 1085.6,
+    "exportDurationSec": 14.2,
+    "totalWallDurationSec": 1477,
+    "avgWallSecPerAttempt": 3.4,
+    "dockerResourceLimits": {
+      "cpus": 4,
+      "memory": "4g",
+      "concurrency": 4
+    },
+    "workspaceDiskBytes": 69403891,
+    "workspaceDiskMb": 66.19,
+    "minimalZipBytes": 2819693,
+    "minimalZipKb": 2753.6,
+    "gcodeFilesInMinimalZip": 0,
+    "minimalZipPath": "E:\\hoctap\\Language\\Typescript\\print-farm\\elegoo-web\\backend\\docs\\baselines\\phase11_2-smoke-test-5stl-29ctx-minimal.zip"
+  },
+  "hostImportAndCrossBatchVerification": {
+    "targetDatabase": "printfarm_v2_staging (staging ONLY — production untouched)",
+    "firstImport": {
+      "ok": true,
+      "packageChecksumValid": true,
+      "imported": 435,
+      "skipped": 0,
+      "rejected": 0,
+      "conflicted": 0
+    },
+    "secondImportIdempotency": {
+      "ok": true,
+      "imported": 0,
+      "skipped": 435,
+      "rejected": 0
+    },
+    "crossBatchSplitConflictQuarantineTest": {
+      "simulatedFlippedSplitFrom": "development",
+      "simulatedFlippedSplitTo": "validation",
+      "imported": 0,
+      "conflicted": 1,
+      "crossBatchSplitConflictsCount": 1,
+      "quarantinePath": "C:\\Users\\buiduchieu\\.gemini\\antigravity\\brain\\7d8ede69-7182-4636-afd0-c1dbd83cae21\\scratch\\phase11_2-smoke-5stl-29ctx\\quarantine\\imp_1796988652208_ee976c58_quarantine.json",
+      "quarantineFileExists": true
+    },
+    "postgresqlReadback": {
+      "rowsInStagingDb": 435,
+      "expectedRows": 435,
+      "effectiveTotal": 353,
+      "effectiveComplete9MetricsCount": 353,
+      "countsBySplit": {
+        "development": 261,
+        "validation": 87,
+        "held_out": 87
+      },
+      "ragEligibleDevelopmentLoadedCount": 203,
+      "ragLeakageValidationOrHeldOutCount": 0,
+      "ragLeakageIncompleteCount": 0
+    }
+  }
+}

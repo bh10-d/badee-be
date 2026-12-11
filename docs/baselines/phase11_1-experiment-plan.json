@@ -1,0 +1,481 @@
+{
+  "generatedAt": "2026-12-11T07:43:43.915Z",
+  "dryRun": true,
+  "config": {
+    "modelsDirectory": "/data/models",
+    "printerProfile": {
+      "brand": "anycubic",
+      "model": "kobra-x",
+      "extruderType": "direct_drive",
+      "nozzleMaterial": "brass"
+    },
+    "filamentProfile": {
+      "materialCode": "PLA",
+      "densityGcm3": 1.24,
+      "diameterMm": 1.75
+    },
+    "nozzleDiameter": 0.4,
+    "candidateBudgetPerModel": 10,
+    "retentionPolicy": {
+      "mode": "SELECTIVE",
+      "maxRetainedGcodesPerModel": 2,
+      "retainBaseline": true,
+      "retainPareto": true,
+      "retainControlSamples": false,
+      "retainFailureDebug": true
+    },
+    "defaultPurpose": "unknown",
+    "datasetSplitPolicy": {
+      "developmentRatio": 0.7,
+      "validationRatio": 0.15,
+      "heldOutRatio": 0.15,
+      "seed": 20261211
+    }
+  },
+  "hostContextLoaded": true,
+  "knowledgeSnapshotVersion": "kb_pg_snapshot_53_384e4b34d313",
+  "totalPlannedModels": 5,
+  "skippedIncompatibleModels": 1,
+  "plans": [
+    {
+      "modelId": "mdl_001_e6ec1f2c",
+      "relativePath": "download_8831.stl",
+      "stlSha256": "e6ec1f2cf7f5acadc8ec0ab2fb0df0099e324b4ea3a7ceb00a007ac056714b74",
+      "geometryFamilyId": "fam_e6ec1f2cf7",
+      "datasetSplit": "development",
+      "fitsBuildVolume": true,
+      "tags": [
+        "mechanical_flat",
+        "high_overhang",
+        "bridge_sensitive",
+        "complex_mesh"
+      ],
+      "plan": {
+        "modelHash": "e6ec1f2cf7f5acadc8ec0ab2fb0df0099e324b4ea3a7ceb00a007ac056714b74",
+        "defaultPurpose": "unknown",
+        "dimensions": [
+          {
+            "dimension": "support_strategy",
+            "priority": "high",
+            "reason": "Significant overhangs (2633.6mm², severe=2633.6mm², islands=10) — prioritize Tree vs Normal/Snug support & overhang speeds."
+          },
+          {
+            "dimension": "thin_wall_fidelity",
+            "priority": "low",
+            "reason": "No thin-wall regions detected."
+          },
+          {
+            "dimension": "tall_stability_motion",
+            "priority": "low",
+            "reason": "Stable footprint-to-height ratio."
+          },
+          {
+            "dimension": "surface_layer_quality",
+            "priority": "high",
+            "reason": "Curved/shallow-slope surface (shallowSlope=0.00, stairStepping=low, highCurv=0.67) — prioritize layer height, outer wall finish & Local Fine Z."
+          },
+          {
+            "dimension": "bridge_cooling",
+            "priority": "high",
+            "reason": "Bridge spans detected (count=7, maxSpan=70.0mm) — prioritize bridge speed & overhang fan cooling."
+          },
+          {
+            "dimension": "speed_infill_efficiency",
+            "priority": "medium",
+            "reason": "Evaluate time/material Pareto trade-offs within anycubic kobra-x hardware envelope (10000 mm/s²)."
+          }
+        ],
+        "prioritizeSupportStrategy": true,
+        "skipSupportExperiments": false,
+        "prioritizeThinWallFidelity": false,
+        "prioritizeTallStabilityMotion": false,
+        "prioritizeSurfaceLayerQuality": true,
+        "prioritizeBridgeCooling": true,
+        "recommendedLocalFineZBandMm": {
+          "minZMm": 22.8,
+          "maxZMm": 38
+        },
+        "plannedStrategyOrder": [
+          "immutable_baseline",
+          "adaptive_balanced",
+          "quality_surface_focused",
+          "efficiency_fast_material",
+          "adaptive_bridge_cooling",
+          "adaptive_support_strategy_alt",
+          "adaptive_infill_motion_relief",
+          "adaptive_surface_precision_refine",
+          "adaptive_local_fine_z_band",
+          "adaptive_pareto_crossover"
+        ],
+        "skippedDimensions": []
+      }
+    },
+    {
+      "modelId": "mdl_002_fe71d81a",
+      "relativePath": "statue_scan_raw.stl",
+      "stlSha256": "fe71d81a7bf6bdccb403ed92ad6741bce3946462a88e92c45c2791d5c2468dbb",
+      "geometryFamilyId": "fam_fe71d81a7b",
+      "datasetSplit": "development",
+      "fitsBuildVolume": true,
+      "tags": [
+        "organic_curved",
+        "shallow_slope"
+      ],
+      "plan": {
+        "modelHash": "fe71d81a7bf6bdccb403ed92ad6741bce3946462a88e92c45c2791d5c2468dbb",
+        "defaultPurpose": "unknown",
+        "dimensions": [
+          {
+            "dimension": "support_strategy",
+            "priority": "skip",
+            "reason": "Minimal/zero overhangs (0.0mm², 0 floating islands) — do not waste candidate budget on support strategy trials."
+          },
+          {
+            "dimension": "thin_wall_fidelity",
+            "priority": "low",
+            "reason": "No thin-wall regions detected."
+          },
+          {
+            "dimension": "tall_stability_motion",
+            "priority": "low",
+            "reason": "Stable footprint-to-height ratio."
+          },
+          {
+            "dimension": "surface_layer_quality",
+            "priority": "high",
+            "reason": "Curved/shallow-slope surface (shallowSlope=0.29, stairStepping=high, highCurv=0.17) — prioritize layer height, outer wall finish & Local Fine Z."
+          },
+          {
+            "dimension": "bridge_cooling",
+            "priority": "low",
+            "reason": "No significant free-air bridges detected."
+          },
+          {
+            "dimension": "speed_infill_efficiency",
+            "priority": "medium",
+            "reason": "Evaluate time/material Pareto trade-offs within anycubic kobra-x hardware envelope (10000 mm/s²)."
+          }
+        ],
+        "prioritizeSupportStrategy": false,
+        "skipSupportExperiments": true,
+        "prioritizeThinWallFidelity": false,
+        "prioritizeTallStabilityMotion": false,
+        "prioritizeSurfaceLayerQuality": true,
+        "prioritizeBridgeCooling": false,
+        "recommendedLocalFineZBandMm": {
+          "minZMm": 26.4,
+          "maxZMm": 44
+        },
+        "plannedStrategyOrder": [
+          "immutable_baseline",
+          "adaptive_balanced",
+          "quality_surface_focused",
+          "efficiency_fast_material",
+          "adaptive_infill_motion_relief",
+          "adaptive_surface_precision_refine",
+          "adaptive_local_fine_z_band",
+          "adaptive_pareto_crossover"
+        ],
+        "skippedDimensions": [
+          "support_strategy"
+        ]
+      }
+    },
+    {
+      "modelId": "mdl_003_cafac481",
+      "relativePath": "sub_a/print_item_X.STL",
+      "stlSha256": "cafac4814b15541028339c3da0f48921275d61ebcde6d3620450cb4c4d3efe46",
+      "geometryFamilyId": "fam_cafac4814b",
+      "datasetSplit": "validation",
+      "fitsBuildVolume": true,
+      "tags": [
+        "mechanical_flat",
+        "tall_slender",
+        "high_overhang",
+        "bridge_sensitive"
+      ],
+      "plan": {
+        "modelHash": "cafac4814b15541028339c3da0f48921275d61ebcde6d3620450cb4c4d3efe46",
+        "defaultPurpose": "unknown",
+        "dimensions": [
+          {
+            "dimension": "support_strategy",
+            "priority": "high",
+            "reason": "Significant overhangs (1800.0mm², severe=1800.0mm², islands=7) — prioritize Tree vs Normal/Snug support & overhang speeds."
+          },
+          {
+            "dimension": "thin_wall_fidelity",
+            "priority": "low",
+            "reason": "No thin-wall regions detected."
+          },
+          {
+            "dimension": "tall_stability_motion",
+            "priority": "high",
+            "reason": "Stability-sensitive geometry (slenderness=3.17, tippingRisk=high, baseFootprintRatio=1.00) — prioritize brim, controlled accel & Z-hop."
+          },
+          {
+            "dimension": "surface_layer_quality",
+            "priority": "high",
+            "reason": "Curved/shallow-slope surface (shallowSlope=0.00, stairStepping=low, highCurv=0.68) — prioritize layer height, outer wall finish & Local Fine Z."
+          },
+          {
+            "dimension": "bridge_cooling",
+            "priority": "high",
+            "reason": "Bridge spans detected (count=8, maxSpan=30.0mm) — prioritize bridge speed & overhang fan cooling."
+          },
+          {
+            "dimension": "speed_infill_efficiency",
+            "priority": "medium",
+            "reason": "Evaluate time/material Pareto trade-offs within anycubic kobra-x hardware envelope (10000 mm/s²)."
+          }
+        ],
+        "prioritizeSupportStrategy": true,
+        "skipSupportExperiments": false,
+        "prioritizeThinWallFidelity": false,
+        "prioritizeTallStabilityMotion": true,
+        "prioritizeSurfaceLayerQuality": true,
+        "prioritizeBridgeCooling": true,
+        "recommendedLocalFineZBandMm": {
+          "minZMm": 57,
+          "maxZMm": 95
+        },
+        "plannedStrategyOrder": [
+          "immutable_baseline",
+          "adaptive_balanced",
+          "quality_surface_focused",
+          "efficiency_fast_material",
+          "reliability_conservative",
+          "adaptive_tall_stability_motion",
+          "adaptive_bridge_cooling",
+          "adaptive_support_strategy_alt",
+          "adaptive_infill_motion_relief",
+          "adaptive_surface_precision_refine",
+          "adaptive_local_fine_z_band",
+          "adaptive_pareto_crossover"
+        ],
+        "skippedDimensions": []
+      }
+    },
+    {
+      "modelId": "mdl_004_74a7de08",
+      "relativePath": "sub_b/case_draft_v2.stl",
+      "stlSha256": "74a7de08ce7da496709e9f9f16ac66b67f80c5f8140e46870517899619648e93",
+      "geometryFamilyId": "fam_74a7de08ce",
+      "datasetSplit": "development",
+      "fitsBuildVolume": true,
+      "tags": [
+        "mechanical_flat",
+        "low_wide",
+        "high_overhang",
+        "bridge_sensitive",
+        "thin_wall",
+        "fine_detail",
+        "complex_mesh"
+      ],
+      "plan": {
+        "modelHash": "74a7de08ce7da496709e9f9f16ac66b67f80c5f8140e46870517899619648e93",
+        "defaultPurpose": "unknown",
+        "dimensions": [
+          {
+            "dimension": "support_strategy",
+            "priority": "high",
+            "reason": "Significant overhangs (427.5mm², severe=427.5mm², islands=12) — prioritize Tree vs Normal/Snug support & overhang speeds."
+          },
+          {
+            "dimension": "thin_wall_fidelity",
+            "priority": "high",
+            "reason": "Thin walls detected (regions=1, minThickness=1.74mm vs nozzle=0.4mm) — prioritize Arachne wall generator & precise outer wall."
+          },
+          {
+            "dimension": "tall_stability_motion",
+            "priority": "low",
+            "reason": "Stable footprint-to-height ratio."
+          },
+          {
+            "dimension": "surface_layer_quality",
+            "priority": "high",
+            "reason": "Curved/shallow-slope surface (shallowSlope=0.00, stairStepping=low, highCurv=0.68) — prioritize layer height, outer wall finish & Local Fine Z."
+          },
+          {
+            "dimension": "bridge_cooling",
+            "priority": "high",
+            "reason": "Bridge spans detected (count=10, maxSpan=50.0mm) — prioritize bridge speed & overhang fan cooling."
+          },
+          {
+            "dimension": "speed_infill_efficiency",
+            "priority": "medium",
+            "reason": "Evaluate time/material Pareto trade-offs within anycubic kobra-x hardware envelope (10000 mm/s²)."
+          }
+        ],
+        "prioritizeSupportStrategy": true,
+        "skipSupportExperiments": false,
+        "prioritizeThinWallFidelity": true,
+        "prioritizeTallStabilityMotion": false,
+        "prioritizeSurfaceLayerQuality": true,
+        "prioritizeBridgeCooling": true,
+        "recommendedLocalFineZBandMm": {
+          "minZMm": 14.4,
+          "maxZMm": 24
+        },
+        "plannedStrategyOrder": [
+          "immutable_baseline",
+          "adaptive_balanced",
+          "quality_surface_focused",
+          "efficiency_fast_material",
+          "adaptive_thin_wall_arachne",
+          "adaptive_bridge_cooling",
+          "adaptive_support_strategy_alt",
+          "adaptive_infill_motion_relief",
+          "adaptive_surface_precision_refine",
+          "adaptive_local_fine_z_band",
+          "adaptive_pareto_crossover"
+        ],
+        "skippedDimensions": []
+      }
+    },
+    {
+      "modelId": "mdl_005_1feb655f",
+      "relativePath": "sub_b/nested/thing_4029.STL",
+      "stlSha256": "1feb655fe3c5e5ed33b7607c395fc19bb91171fa789368f87399c7d4164db7fc",
+      "geometryFamilyId": "fam_1feb655fe3",
+      "datasetSplit": "development",
+      "fitsBuildVolume": true,
+      "tags": [
+        "mixed_geometry",
+        "high_overhang",
+        "bridge_sensitive",
+        "fine_detail"
+      ],
+      "plan": {
+        "modelHash": "1feb655fe3c5e5ed33b7607c395fc19bb91171fa789368f87399c7d4164db7fc",
+        "defaultPurpose": "unknown",
+        "dimensions": [
+          {
+            "dimension": "support_strategy",
+            "priority": "high",
+            "reason": "Significant overhangs (657.4mm², severe=657.4mm², islands=29) — prioritize Tree vs Normal/Snug support & overhang speeds."
+          },
+          {
+            "dimension": "thin_wall_fidelity",
+            "priority": "low",
+            "reason": "No thin-wall regions detected."
+          },
+          {
+            "dimension": "tall_stability_motion",
+            "priority": "low",
+            "reason": "Stable footprint-to-height ratio."
+          },
+          {
+            "dimension": "surface_layer_quality",
+            "priority": "high",
+            "reason": "Curved/shallow-slope surface (shallowSlope=0.00, stairStepping=low, highCurv=0.33) — prioritize layer height, outer wall finish & Local Fine Z."
+          },
+          {
+            "dimension": "bridge_cooling",
+            "priority": "high",
+            "reason": "Bridge spans detected (count=8, maxSpan=17.7mm) — prioritize bridge speed & overhang fan cooling."
+          },
+          {
+            "dimension": "speed_infill_efficiency",
+            "priority": "medium",
+            "reason": "Evaluate time/material Pareto trade-offs within anycubic kobra-x hardware envelope (10000 mm/s²)."
+          }
+        ],
+        "prioritizeSupportStrategy": true,
+        "skipSupportExperiments": false,
+        "prioritizeThinWallFidelity": false,
+        "prioritizeTallStabilityMotion": false,
+        "prioritizeSurfaceLayerQuality": true,
+        "prioritizeBridgeCooling": true,
+        "recommendedLocalFineZBandMm": {
+          "minZMm": 18,
+          "maxZMm": 30
+        },
+        "plannedStrategyOrder": [
+          "immutable_baseline",
+          "adaptive_balanced",
+          "quality_surface_focused",
+          "efficiency_fast_material",
+          "adaptive_bridge_cooling",
+          "adaptive_support_strategy_alt",
+          "adaptive_infill_motion_relief",
+          "adaptive_surface_precision_refine",
+          "adaptive_local_fine_z_band",
+          "adaptive_pareto_crossover"
+        ],
+        "skippedDimensions": []
+      }
+    },
+    {
+      "modelId": "mdl_006_be70992b",
+      "relativePath": "too_big_for_kobra.stl",
+      "stlSha256": "be70992b359c83a2c66dfe4f5abda55b95b5b2861fb4616a8f32b5924b94cc45",
+      "geometryFamilyId": "fam_be70992b35",
+      "datasetSplit": "held_out",
+      "fitsBuildVolume": false,
+      "tags": [
+        "mechanical_flat",
+        "low_wide"
+      ],
+      "plan": {
+        "modelHash": "be70992b359c83a2c66dfe4f5abda55b95b5b2861fb4616a8f32b5924b94cc45",
+        "defaultPurpose": "unknown",
+        "dimensions": [
+          {
+            "dimension": "support_strategy",
+            "priority": "skip",
+            "reason": "Minimal/zero overhangs (0.0mm², 0 floating islands) — do not waste candidate budget on support strategy trials."
+          },
+          {
+            "dimension": "thin_wall_fidelity",
+            "priority": "low",
+            "reason": "No thin-wall regions detected."
+          },
+          {
+            "dimension": "tall_stability_motion",
+            "priority": "low",
+            "reason": "Stable footprint-to-height ratio."
+          },
+          {
+            "dimension": "surface_layer_quality",
+            "priority": "high",
+            "reason": "Curved/shallow-slope surface (shallowSlope=0.00, stairStepping=low, highCurv=0.67) — prioritize layer height, outer wall finish & Local Fine Z."
+          },
+          {
+            "dimension": "bridge_cooling",
+            "priority": "low",
+            "reason": "No significant free-air bridges detected."
+          },
+          {
+            "dimension": "speed_infill_efficiency",
+            "priority": "medium",
+            "reason": "Evaluate time/material Pareto trade-offs within anycubic kobra-x hardware envelope (10000 mm/s²)."
+          }
+        ],
+        "prioritizeSupportStrategy": false,
+        "skipSupportExperiments": true,
+        "prioritizeThinWallFidelity": false,
+        "prioritizeTallStabilityMotion": false,
+        "prioritizeSurfaceLayerQuality": true,
+        "prioritizeBridgeCooling": false,
+        "recommendedLocalFineZBandMm": {
+          "minZMm": 24,
+          "maxZMm": 40
+        },
+        "plannedStrategyOrder": [
+          "immutable_baseline",
+          "adaptive_balanced",
+          "quality_surface_focused",
+          "efficiency_fast_material",
+          "adaptive_infill_motion_relief",
+          "adaptive_surface_precision_refine",
+          "adaptive_local_fine_z_band",
+          "adaptive_pareto_crossover"
+        ],
+        "skippedDimensions": [
+          "support_strategy"
+        ]
+      }
+    }
+  ]
+}
