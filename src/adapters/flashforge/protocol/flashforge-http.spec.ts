@@ -54,12 +54,25 @@ describe('flashforge-http.util', () => {
     expect(bad.ok).toBe(false);
     expect(bad.authRejected).toBe(true);
     expect(bad.snMismatch).toBe(false);
+    expect(bad.lanModeDisabled).toBe(false);
+
+    const lanDisabled = extractFlashForgeDetailPayload({ code: -2, message: 'Lan mode error' });
+    expect(lanDisabled).toEqual({
+      ok: false,
+      authRejected: true,
+      snMismatch: false,
+      lanModeDisabled: true,
+      errorCode: -2,
+      errorMessage: 'Lan mode error',
+    });
 
     const snMismatch = extractFlashForgeDetailPayload({ code: -1, msg: 'SN is different' });
     expect(snMismatch).toEqual({
       ok: false,
       authRejected: true,
       snMismatch: true,
+      lanModeDisabled: false,
+      errorCode: -1,
       errorMessage: 'SN is different',
     });
   });
@@ -135,6 +148,76 @@ describe('flashforge-http.util', () => {
     expect(nextState.filamentSlots?.[3].status).toBe('empty');
   });
 
+  it('parses Creator 5 Pro /detail with nozzleTemps[], matlStationInfo, and -108 chamber sentinel', () => {
+    const proDef = getFlashForgeModelDef('creator-5-pro');
+    const { nextState } = parseFlashForgeDetailToPatch(
+      {
+        pid: 41,
+        model: 'Creator 5 Pro',
+        status: 'building',
+        rightTemp: 0,
+        leftTemp: 0,
+        nozzleTemps: [27.5, 224.8, 26.1, 25.4],
+        nozzleTargetTemps: [0, 225, 0, 0],
+        platTemp: 60.2,
+        platTargetTemp: 60,
+        chamberTemp: 48.2,
+        chamberTargetTemp: 50,
+        printFileName: 'c5p_job.3mf',
+        printProgress: 0.35,
+        printLayer: 12,
+        targetPrintLayer: 100,
+        printDuration: 420,
+        estimatedTime: 780,
+        coolingFanSpeed: 80,
+        chamberFanSpeed: 30,
+        internalFanStatus: 'close',
+        externalFanStatus: 'close',
+        lightStatus: 'open',
+        matlStationInfo: {
+          slotCnt: 4,
+          currentSlot: 2,
+          currentLoadSlot: 0,
+          slotInfos: [
+            { slotId: 1, hasFilament: true, materialName: 'PLA', materialColor: '#FFFFFF' },
+            { slotId: 2, hasFilament: true, materialName: 'PETG', materialColor: '#4CAAF8' },
+            { slotId: 3, hasFilament: false, materialName: '', materialColor: '#000000' },
+            { slotId: 4, hasFilament: true, materialName: 'ASA', materialColor: '#FF5500' },
+          ],
+        },
+      },
+      '192.168.10.58',
+      proDef,
+      makeInitialState(),
+    );
+
+    expect(nextState.temperatures.nozzle).toEqual({ actual: 224.8, target: 225 });
+    expect(nextState.temperatures.bed).toEqual({ actual: 60.2, target: 60 });
+    expect(nextState.temperatures.chamber).toEqual({ actual: 48.2, target: 50 });
+    expect(nextState.fans).toEqual({ model: 80, aux: 30, case: null });
+    expect(nextState.filamentRack?.source).toBe('telemetry');
+    expect(nextState.filamentSlots?.[1]).toMatchObject({
+      slot: 2,
+      material: 'PETG',
+      colorHex: '#4CAAF8',
+      status: 'active',
+    });
+    expect(nextState.filamentSlots?.[2]).toMatchObject({
+      slot: 3,
+      material: 'Empty',
+      status: 'empty',
+    });
+
+    const baseDef = getFlashForgeModelDef('creator-5');
+    const baseRes = parseFlashForgeDetailToPatch(
+      { status: 'ready', nozzleTemps: [25, 25, 25, 25], nozzleTargetTemps: [0, 0, 0, 0], chamberTemp: -108 },
+      '192.168.10.59',
+      baseDef,
+      makeInitialState(),
+    );
+    expect(baseRes.nextState.temperatures.chamber.actual).toBeNull();
+  });
+
   it('resolves camera URL overrides and builds control / upload headers', () => {
     expect(resolveFlashForgeCameraUrl('192.168.1.120', '/cam', null, 8080)).toBe(
       'http://192.168.1.120:8080/cam',
@@ -146,8 +229,10 @@ describe('flashforge-http.util', () => {
     expect(buildFlashForgeControlBody('SN123', '888888', 'jobCtl_cmd', { action: 'pause' })).toEqual({
       serialNumber: 'SN123',
       checkCode: '888888',
-      cmd: 'jobCtl_cmd',
-      args: { action: 'pause' },
+      payload: {
+        cmd: 'jobCtl_cmd',
+        args: { action: 'pause' },
+      },
     });
 
     const headers = buildFlashForgeUploadHeaders({
@@ -157,16 +242,44 @@ describe('flashforge-http.util', () => {
       fileSize: 4096,
       printNow: true,
       levelingBeforePrint: false,
-      amsMapping: [0, 2],
+      amsMapping: [1, 3],
+      slotDetails: [
+        { material: 'PLA', colorHex: '#FFFFFF' },
+        { material: 'PETG', colorHex: '#111111' },
+        { material: 'ABS', colorHex: '#4CAAF8' },
+      ],
     });
     expect(headers.fileSize).toBe('4096');
     expect(headers.printNow).toBe('true');
     expect(headers.levelingBeforePrint).toBe('false');
     expect(headers.useMatlStation).toBe('true');
-    expect(JSON.parse(headers.materialMappings)).toEqual([
-      { toolId: 0, slotId: 0 },
-      { toolId: 1, slotId: 2 },
+    expect(JSON.parse(Buffer.from(headers.materialMappings, 'base64').toString('utf8'))).toEqual([
+      {
+        toolId: 0,
+        slotId: 1,
+        materialName: 'PLA',
+        toolMaterialColor: '#FFFFFF',
+        slotMaterialColor: '#FFFFFF',
+      },
+      {
+        toolId: 1,
+        slotId: 3,
+        materialName: 'ABS',
+        toolMaterialColor: '#4CAAF8',
+        slotMaterialColor: '#4CAAF8',
+      },
     ]);
+
+    const stagedHeaders = buildFlashForgeUploadHeaders({
+      serialNumber: 'SN123',
+      checkCode: '888888',
+      filename: 'part.gcode',
+      fileSize: 4096,
+      printNow: false,
+      levelingBeforePrint: false,
+      amsMapping: [1],
+    });
+    expect(stagedHeaders.materialMappings).toBeUndefined();
   });
 
   it('parses /gcodeList entries in string and object formats', () => {

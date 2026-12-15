@@ -33,11 +33,11 @@ interface NodeSqliteDatabase {
   close(): void;
 }
 
-function openNodeSqlite(dbPath: string): NodeSqliteDatabase {
+function openNodeSqlite(dbPath: string, readOnly = false): NodeSqliteDatabase {
   // Load Node 22 built-in `node:sqlite` safely under CJS TypeScript compilation
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const mod = require('node:sqlite') as { DatabaseSync: new (p: string) => NodeSqliteDatabase };
-  return new mod.DatabaseSync(dbPath);
+  const mod = require('node:sqlite') as { DatabaseSync: new (p: string, options?: { readOnly: boolean }) => NodeSqliteDatabase };
+  return new mod.DatabaseSync(dbPath, { readOnly });
 }
 
 export type LabBatchStatus = 'imported' | 'running' | 'paused' | 'cancelled' | 'completed' | 'failed';
@@ -54,6 +54,16 @@ export interface StoredBatchState {
   updatedAt: string;
 }
 
+export type CellTerminalReason =
+  | 'budget_reached'
+  | 'search_space_exhausted'
+  | 'converged_no_pareto_improvement'
+  | 'baseline_failed_no_effective_seed'
+  | 'consecutive_failures'
+  | 'worker_exception'
+  | 'max_rounds_reached'
+  | 'model_missing';
+
 export interface StoredModelState {
   modelHash: string;
   modelId: string;
@@ -67,6 +77,7 @@ export interface StoredModelState {
   completedCount: number;
   stalledRounds: number;
   totalBudget: number;
+  terminalReason?: CellTerminalReason | null;
   updatedAt: string;
 }
 
@@ -98,11 +109,23 @@ export class SqliteLabStore {
   private readonly db: NodeSqliteDatabase;
   readonly dbPath: string;
   private inTx = false;
+  private readonly stmtCache = new Map<string, NodeSqliteStatement>();
 
-  constructor(dbPath: string) {
+  private prepareCached(sql: string): NodeSqliteStatement {
+    let stmt = this.stmtCache.get(sql);
+    if (!stmt) {
+      stmt = this.db.prepare(sql);
+      this.stmtCache.set(sql, stmt);
+    }
+    return stmt;
+  }
+
+  constructor(dbPath: string, options: { readOnly?: boolean } = {}) {
     this.dbPath = dbPath;
-    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-    this.db = openNodeSqlite(dbPath);
+    if (!options.readOnly) fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+    this.db = openNodeSqlite(dbPath, options.readOnly);
+    if (options.readOnly) return;
+    try {
     this.db.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = NORMAL;
@@ -111,6 +134,10 @@ export class SqliteLabStore {
       PRAGMA temp_store = MEMORY;
     `);
     this.initSchema();
+    } catch (error) {
+      this.db.close();
+      throw error;
+    }
   }
 
   private initSchema(): void {
@@ -163,6 +190,7 @@ export class SqliteLabStore {
       );
       CREATE INDEX IF NOT EXISTS idx_cand_model ON candidate_state(model_hash, round_index);
       CREATE INDEX IF NOT EXISTS idx_cand_repro ON candidate_state(reproducibility_key);
+      CREATE INDEX IF NOT EXISTS idx_cand_batch_model ON candidate_state(batch_id, model_hash, strategy);
 
       CREATE TABLE IF NOT EXISTS immutable_snapshots (
         content_hash TEXT PRIMARY KEY,
@@ -218,6 +246,7 @@ export class SqliteLabStore {
         created_at TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_chk_model ON checkpoints(model_hash, created_at);
+      CREATE INDEX IF NOT EXISTS idx_chk_batch_model ON checkpoints(batch_id, model_hash, created_at);
 
       CREATE TABLE IF NOT EXISTS failure_records (
         failure_id TEXT PRIMARY KEY,
@@ -245,6 +274,13 @@ export class SqliteLabStore {
       );
       CREATE INDEX IF NOT EXISTS idx_art_model ON artifact_references(model_hash, status);
     `);
+
+    // Backwards-compatible schema migration for existing workspaces/checkpoints (preserves 100% of data)
+    try {
+      this.db.exec('ALTER TABLE model_state ADD COLUMN terminal_reason TEXT');
+    } catch {
+      /* column already present */
+    }
   }
 
   inTransaction<T>(fn: () => T): T {
@@ -268,6 +304,7 @@ export class SqliteLabStore {
   }
 
   close(): void {
+    this.stmtCache.clear();
     this.db.close();
   }
 
@@ -303,10 +340,70 @@ export class SqliteLabStore {
   }
 
   hasSnapshot(contentHash: string): boolean {
-    const row = this.db
-      .prepare('SELECT 1 FROM immutable_snapshots WHERE content_hash = ? LIMIT 1')
-      .get(contentHash);
+    const row = this.prepareCached(
+      'SELECT 1 FROM immutable_snapshots WHERE content_hash = ? LIMIT 1',
+    ).get(contentHash);
     return Boolean(row);
+  }
+
+  /**
+   * Fast SQL-only per-model cell progress summary without parsing full `record_json` blobs.
+   * Replaces O(N) full JSON deserialization in `probeExistingCellProgress()` for multi-day scalability.
+   */
+  getFastCellProgressSummary(batchId?: string): {
+    resolvedContextId: string | null;
+    models: Array<{
+      modelHash: string;
+      status: StoredModelState['status'];
+      completedCount: number;
+      totalBudget: number;
+      terminalReason: CellTerminalReason | null;
+    }>;
+    experimentsByModel: Array<{
+      modelHash: string;
+      committed: number;
+      baselineDone: boolean;
+      contextId: string | null;
+    }>;
+  } {
+    const whereClause = batchId ? 'WHERE batch_id = ?' : '';
+    const params = batchId ? [batchId] : [];
+    const mRows = this.prepareCached(
+      `SELECT model_hash, status, completed_count, total_budget, terminal_reason FROM model_state ${whereClause}`,
+    ).all(...params);
+
+    const eRows = this.prepareCached(
+      `SELECT model_hash,
+              COUNT(*) AS cnt,
+              MAX(CASE WHEN json_extract(record_json, '$.archetype') = 'baseline_replay'
+                         OR json_extract(record_json, '$.strategy') = 'immutable_baseline'
+                       THEN 1 ELSE 0 END) AS baseline_done,
+              MAX(json_extract(record_json, '$.authoritativeContextId')) AS ctx_id
+       FROM experiment_records ${whereClause}
+       GROUP BY model_hash`,
+    ).all(...params);
+
+    let resolvedContextId: string | null = null;
+    const experimentsByModel = eRows.map((r) => {
+      const ctxId = r.ctx_id ? String(r.ctx_id) : null;
+      if (!resolvedContextId && ctxId) resolvedContextId = ctxId;
+      return {
+        modelHash: String(r.model_hash),
+        committed: Number(r.cnt ?? 0),
+        baselineDone: Number(r.baseline_done ?? 0) > 0,
+        contextId: ctxId,
+      };
+    });
+
+    const models = mRows.map((r) => ({
+      modelHash: String(r.model_hash),
+      status: String(r.status) as StoredModelState['status'],
+      completedCount: Number(r.completed_count ?? 0),
+      totalBudget: Number(r.total_budget ?? 10),
+      terminalReason: r.terminal_reason ? (String(r.terminal_reason) as CellTerminalReason) : null,
+    }));
+
+    return { resolvedContextId, models, experimentsByModel };
   }
 
   /** Fast O(1)-ish SQL aggregation for live status heartbeats without parsing full JSON blobs. */
@@ -336,7 +433,7 @@ export class SqliteLabStore {
         `SELECT lifecycle_status,
                 COUNT(*) AS cnt,
                 SUM(CASE WHEN COALESCE(json_extract(record_json, '$.orcaInvoked'), 1) = 1 THEN 1 ELSE 0 END) AS orca_cnt,
-                SUM(CASE WHEN COALESCE(json_extract(record_json, '$.ragEligible'), 0) = 1 THEN 1 ELSE 0 END) AS rag_cnt,
+                SUM(CASE WHEN lifecycle_status = 'effective' AND COALESCE(json_extract(record_json, '$.ragEligible'), 0) = 1 THEN 1 ELSE 0 END) AS rag_cnt,
                 SUM(CASE WHEN json_extract(record_json, '$.datasetSplit') = 'development' THEN 1 ELSE 0 END) AS dev_cnt,
                 SUM(CASE WHEN json_extract(record_json, '$.datasetSplit') = 'validation' THEN 1 ELSE 0 END) AS val_cnt,
                 SUM(CASE WHEN json_extract(record_json, '$.datasetSplit') = 'held_out' THEN 1 ELSE 0 END) AS held_cnt,
@@ -462,44 +559,66 @@ export class SqliteLabStore {
   // ---- Model state ----
 
   upsertModelState(batchId: string, m: StoredModelState): void {
-    this.db
-      .prepare(
-        `INSERT INTO model_state (
-          model_hash, batch_id, model_id, filename, model_family, dataset_split,
-          spec_json, geometry_snapshot_hash, status, current_round, completed_count,
-          stalled_rounds, total_budget, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(model_hash) DO UPDATE SET
-          geometry_snapshot_hash = COALESCE(excluded.geometry_snapshot_hash, model_state.geometry_snapshot_hash),
-          status = excluded.status,
-          current_round = excluded.current_round,
-          completed_count = excluded.completed_count,
-          stalled_rounds = excluded.stalled_rounds,
-          total_budget = excluded.total_budget,
-          updated_at = excluded.updated_at`,
-      )
-      .run(
-        m.modelHash,
-        batchId,
-        m.modelId,
-        m.filename,
-        m.modelFamily,
-        m.datasetSplit,
-        JSON.stringify(m.spec),
-        m.geometrySnapshotHash,
-        m.status,
-        m.currentRound,
-        m.completedCount,
-        m.stalledRounds,
-        m.totalBudget,
-        m.updatedAt,
-      );
+    this.prepareCached(
+      `INSERT INTO model_state (
+        model_hash, batch_id, model_id, filename, model_family, dataset_split,
+        spec_json, geometry_snapshot_hash, status, current_round, completed_count,
+        stalled_rounds, total_budget, terminal_reason, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(model_hash) DO UPDATE SET
+        batch_id = excluded.batch_id,
+        geometry_snapshot_hash = COALESCE(excluded.geometry_snapshot_hash, model_state.geometry_snapshot_hash),
+        status = excluded.status,
+        current_round = excluded.current_round,
+        completed_count = excluded.completed_count,
+        stalled_rounds = excluded.stalled_rounds,
+        total_budget = excluded.total_budget,
+        terminal_reason = excluded.terminal_reason,
+        updated_at = excluded.updated_at`,
+    ).run(
+      m.modelHash,
+      batchId,
+      m.modelId,
+      m.filename,
+      m.modelFamily,
+      m.datasetSplit,
+      JSON.stringify(m.spec),
+      m.geometrySnapshotHash,
+      m.status,
+      m.currentRound,
+      m.completedCount,
+      m.stalledRounds,
+      m.totalBudget,
+      m.terminalReason ?? null,
+      m.updatedAt,
+    );
   }
 
-  listModelStates(batchId: string): StoredModelState[] {
-    const rows = this.db
-      .prepare('SELECT * FROM model_state WHERE batch_id = ? ORDER BY model_id ASC')
-      .all(batchId);
+  getModelState(batchId: string, modelHash: string): StoredModelState | null {
+    const r = this.prepareCached(
+      'SELECT * FROM model_state WHERE batch_id = ? AND model_hash = ? LIMIT 1',
+    ).get(batchId, modelHash);
+    if (!r) return null;
+    return {
+      modelHash: String(r.model_hash),
+      modelId: String(r.model_id),
+      filename: String(r.filename),
+      modelFamily: String(r.model_family),
+      datasetSplit: String(r.dataset_split) as ExperimentDatasetSplit,
+      spec: JSON.parse(String(r.spec_json)) as ExperimentModelSpec,
+      geometrySnapshotHash: r.geometry_snapshot_hash ? String(r.geometry_snapshot_hash) : null,
+      status: String(r.status) as StoredModelState['status'],
+      currentRound: Number(r.current_round),
+      completedCount: Number(r.completed_count),
+      stalledRounds: Number(r.stalled_rounds),
+      totalBudget: Number(r.total_budget),
+      terminalReason: r.terminal_reason ? (String(r.terminal_reason) as CellTerminalReason) : null,
+      updatedAt: String(r.updated_at),
+    };
+  }
+
+  listModelStates(batchId?: string): StoredModelState[] {
+    const rows = this.prepareCached(batchId ? 'SELECT * FROM model_state WHERE batch_id = ? ORDER BY model_id ASC' : 'SELECT * FROM model_state ORDER BY model_id ASC').all(...(batchId ? [batchId] : []));
     return rows.map((r) => ({
       modelHash: String(r.model_hash),
       modelId: String(r.model_id),
@@ -513,6 +632,7 @@ export class SqliteLabStore {
       completedCount: Number(r.completed_count),
       stalledRounds: Number(r.stalled_rounds),
       totalBudget: Number(r.total_budget),
+      terminalReason: r.terminal_reason ? (String(r.terminal_reason) as CellTerminalReason) : null,
       updatedAt: String(r.updated_at),
     }));
   }
@@ -524,18 +644,16 @@ export class SqliteLabStore {
     kind: 'geometry' | 'config' | 'knowledge' | 'profile',
     payload: unknown,
   ): void {
-    this.db
-      .prepare(
-        `INSERT OR IGNORE INTO immutable_snapshots (content_hash, kind, payload_json, created_at)
-         VALUES (?, ?, ?, ?)`,
-      )
-      .run(contentHash, kind, JSON.stringify(payload), new Date().toISOString());
+    this.prepareCached(
+      `INSERT OR IGNORE INTO immutable_snapshots (content_hash, kind, payload_json, created_at)
+       VALUES (?, ?, ?, ?)`,
+    ).run(contentHash, kind, JSON.stringify(payload), new Date().toISOString());
   }
 
   getSnapshot<T = unknown>(contentHash: string): T | null {
-    const row = this.db
-      .prepare('SELECT payload_json FROM immutable_snapshots WHERE content_hash = ?')
-      .get(contentHash);
+    const row = this.prepareCached(
+      'SELECT payload_json FROM immutable_snapshots WHERE content_hash = ?',
+    ).get(contentHash);
     if (!row) return null;
     return JSON.parse(String(row.payload_json)) as T;
   }
@@ -590,19 +708,22 @@ export class SqliteLabStore {
   }
 
   hasCommittedReproducibilityKey(reproducibilityKey: string): boolean {
-    const row = this.db
-      .prepare('SELECT 1 FROM experiment_records WHERE reproducibility_key = ? LIMIT 1')
-      .get(reproducibilityKey);
+    const row = this.prepareCached(
+      'SELECT 1 FROM experiment_records WHERE reproducibility_key = ? LIMIT 1',
+    ).get(reproducibilityKey);
     return Boolean(row);
   }
 
-  hasCommittedStrategyForModel(modelHash: string, strategy: string): boolean {
-    const row = this.db
-      .prepare(
-        'SELECT 1 FROM candidate_state WHERE model_hash = ? AND strategy = ? AND committed = 1 LIMIT 1',
-      )
-      .get(modelHash, strategy);
+  hasCommittedStrategyForModel(modelHash: string, strategy: string, batchId?: string): boolean {
+    if (batchId) return Boolean(this.prepareCached('SELECT 1 FROM candidate_state WHERE batch_id = ? AND model_hash = ? AND strategy = ? AND committed = 1 LIMIT 1').get(batchId, modelHash, strategy));
+    const row = this.prepareCached(
+      'SELECT 1 FROM candidate_state WHERE model_hash = ? AND strategy = ? AND committed = 1 LIMIT 1',
+    ).get(modelHash, strategy);
     return Boolean(row);
+  }
+
+  countCommittedAttempts(batchId: string, modelHash: string): number {
+    return Number(this.prepareCached('SELECT COUNT(*) AS n FROM candidate_state WHERE batch_id = ? AND model_hash = ? AND committed = 1').get(batchId, modelHash)?.n ?? 0);
   }
 
   commitExperimentResult(input: {
@@ -618,12 +739,14 @@ export class SqliteLabStore {
       score: number;
     }>;
     failureRecord?: CompactFailureRow | null;
-  }): void {
+  }): { inserted: boolean; experimentId: string } {
     const now = new Date().toISOString();
     const { row } = input;
+    let inserted = false;
+    let experimentId = row.experimentId;
 
     this.inTransaction(() => {
-      this.db
+      const result = this.db
         .prepare(
           `INSERT INTO experiment_records (
             experiment_id, reproducibility_key, batch_id, model_hash, candidate_id,
@@ -642,6 +765,8 @@ export class SqliteLabStore {
           now,
         );
 
+      inserted = Number(result.changes) > 0;
+      if (!inserted) experimentId = String(this.prepareCached('SELECT experiment_id FROM experiment_records WHERE reproducibility_key = ?').get(row.reproducibilityKey)!.experiment_id);
       this.db
         .prepare(
           `INSERT INTO candidate_state (
@@ -666,7 +791,7 @@ export class SqliteLabStore {
           row.archetype,
           row.strategy,
           row.roundIndex,
-          row.lifecycleStatus,
+          inserted ? row.lifecycleStatus : 'duplicate',
           row.reproducibilityKey,
           row.resolvedConfigHash,
           row.normalizedToolpathHash,
@@ -675,7 +800,7 @@ export class SqliteLabStore {
           now,
         );
 
-      for (const kl of input.knowledgeLinks) {
+      for (const kl of inserted ? input.knowledgeLinks : []) {
         this.db
           .prepare(
             `INSERT INTO knowledge_provenance (
@@ -717,6 +842,7 @@ export class SqliteLabStore {
           );
       }
     });
+    return { inserted, experimentId };
   }
 
   updateExperimentRowLifecycle(
@@ -730,6 +856,13 @@ export class SqliteLabStore {
     const existing = this.getExperimentById(experimentId);
     if (!existing) return;
     existing.lifecycleStatus = lifecycleStatus;
+    if (lifecycleStatus !== 'effective') {
+      existing.ragEligible = false;
+      if (existing.measurementCompleteness) {
+        existing.measurementCompleteness.ragEligible = false;
+        existing.measurementCompleteness.ragIneligibilityReasons = ['Excluded lifecycle: ' + lifecycleStatus];
+      }
+    }
     existing.countsAsUniqueExperiment = countsAsUnique;
     existing.duplicateOfCandidateId = duplicateOf;
     existing.gcodeRetainedInPackage = gcodeRetained;
@@ -859,6 +992,11 @@ export class SqliteLabStore {
          VALUES (?, ?, ?, ?, ?, ?)`,
       )
       .run(id, batchId, modelHash, roundIndex, JSON.stringify(state), new Date().toISOString());
+  }
+
+  getLatestCheckpoint<T>(batchId: string, modelHash: string): T | null {
+    const row = this.prepareCached('SELECT state_json FROM checkpoints WHERE batch_id = ? AND model_hash = ? ORDER BY created_at DESC, rowid DESC LIMIT 1').get(batchId, modelHash);
+    return row ? JSON.parse(String(row.state_json)) as T : null;
   }
 
   countCheckpoints(batchId: string): number {

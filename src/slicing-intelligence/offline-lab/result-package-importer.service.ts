@@ -1,3 +1,4 @@
+import { evidenceEligibility } from './evidence-eligibility';
 import { Injectable, Optional } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { randomBytes } from 'crypto';
@@ -106,7 +107,7 @@ export interface InMemoryImportedRecordStore {
   >;
 }
 
-const DEFAULT_COMPATIBLE_ENGINE_PREFIXES = ['OrcaSlicer 2.3'];
+const DEFAULT_COMPATIBLE_ENGINE_PREFIXES = ['OrcaSlicer 2.3', 'OrcaSlicer 2.5.3'];
 const DEFAULT_COMPATIBLE_ANALYZER_PREFIXES = ['2.'];
 
 @Injectable()
@@ -232,7 +233,7 @@ export class ResultPackageImporterService {
     // 4. Verify engine & analyzer version compatibility
     const engPrefixes = req.compatibleEnginePrefixes ?? DEFAULT_COMPATIBLE_ENGINE_PREFIXES;
     const anaPrefixes = req.compatibleAnalyzerPrefixes ?? DEFAULT_COMPATIBLE_ANALYZER_PREFIXES;
-    if (!engPrefixes.some((p) => manifest.pinnedVersions.engineVersion.startsWith(p))) {
+    if (manifest.pinnedVersions.engineVersion !== 'MIXED_PER_RECORD' && !engPrefixes.some((p) => manifest.pinnedVersions.engineVersion.startsWith(p))) {
       return failPackage(
         'incompatible_version',
         `Incompatible engineVersion "${manifest.pinnedVersions.engineVersion}" (expected prefixes: ${engPrefixes.join(', ')})`,
@@ -240,7 +241,7 @@ export class ResultPackageImporterService {
         manifest,
       );
     }
-    if (!anaPrefixes.some((p) => manifest.pinnedVersions.analyzerVersion.startsWith(p))) {
+    if (manifest.pinnedVersions.analyzerVersion !== 'MIXED_PER_RECORD' && !anaPrefixes.some((p) => manifest.pinnedVersions.analyzerVersion.startsWith(p))) {
       return failPackage(
         'incompatible_version',
         `Incompatible analyzerVersion "${manifest.pinnedVersions.analyzerVersion}" (expected prefixes: ${anaPrefixes.join(', ')})`,
@@ -321,6 +322,13 @@ export class ResultPackageImporterService {
           reason: `Virtual experiment attempted non-UNKNOWN physicalQcStatus="${String(row.physicalQcStatus)}" — virtual results can NEVER be upgraded to physical QC on import!`,
           rawRecord: row,
         });
+        continue;
+      }
+
+      const observedEngine = row.measurementReport?.metadata?.slicerName?.match(/^OrcaSlicer \d+\.\d+\.\d+/)?.[0];
+      if (row.lifecycleStatus === 'effective' && (!observedEngine || observedEngine !== row.engineVersion)) {
+        rejected++;
+        quarantinedRecords.push({ experimentId: row.experimentId, reproducibilityKey: row.reproducibilityKey, category: 'invalid_provenance', reason: 'Unverified or conflicting G-code engine identity; historical evidence must not be relabeled', rawRecord: row });
         continue;
       }
 
@@ -462,6 +470,15 @@ export class ResultPackageImporterService {
         }
       }
 
+      const effObj = effectiveConfig as Record<string, any> | null;
+      const verifiedCompleteness = evidenceEligibility(
+        row,
+        effObj?.vpqeSummary ?? row.vpqeSummary,
+        effObj?.v3Evaluation ?? row.v3Evaluation,
+        true,
+      );
+      row.measurementCompleteness = verifiedCompleteness;
+      row.ragEligible = verifiedCompleteness.ragEligible && row.countsAsUniqueExperiment;
       validatedToPersist.push({
         row,
         modelSummary,
@@ -473,6 +490,37 @@ export class ResultPackageImporterService {
         sceneSnapshot,
         storedGcodePath,
       });
+    }
+
+    // Cross-check referenced baseline/parent VPQE completeness across the imported package
+    const importedVpqeComplete = new Map<string, boolean>();
+    for (const item of validatedToPersist) {
+      const eff = item.effectiveConfig as Record<string, any> | null;
+      const vpqe = (eff?.vpqeSummary ?? item.row.vpqeSummary) as Record<string, any> | null | undefined;
+      const ok =
+        (!item.row.optimizerVersion.startsWith('3.') && !item.row.optimizerVersion.startsWith('4.')) ||
+        Boolean(
+          vpqe &&
+            !vpqe.skippedReason &&
+            vpqe.surface?.status === 'complete_for_scope' &&
+            vpqe.support?.status === 'complete_for_scope',
+        );
+      importedVpqeComplete.set(item.row.experimentId, ok);
+    }
+    for (const item of validatedToPersist) {
+      if ((!item.row.optimizerVersion.startsWith('3.') && !item.row.optimizerVersion.startsWith('4.')) || item.row.roundIndex <= 0) continue;
+      const eff = item.effectiveConfig as Record<string, any> | null;
+      const v3Eval = (eff?.v3Evaluation ?? item.row.v3Evaluation) as Record<string, any> | null | undefined;
+      const parentId = v3Eval?.parentExperimentId;
+      const baseId = v3Eval?.baselineExperimentId;
+      const refMissing =
+        (parentId && importedVpqeComplete.has(parentId) && !importedVpqeComplete.get(parentId)) ||
+        (baseId && importedVpqeComplete.has(baseId) && !importedVpqeComplete.get(baseId));
+      if (refMissing) {
+        const recheck = evidenceEligibility(item.row, eff?.vpqeSummary ?? item.row.vpqeSummary, v3Eval, false);
+        item.row.measurementCompleteness = recheck;
+        item.row.ragEligible = false;
+      }
     }
 
     // 7. Import retained G-codes into Host ExperimentArtifactStorageService (deduplicated & hash-verified)
@@ -707,6 +755,7 @@ export class ResultPackageImporterService {
                 roundIndex: row.roundIndex,
                 lifecycleStatus: row.lifecycleStatus,
                 countsAsUniqueExperiment: row.countsAsUniqueExperiment,
+                outcomeClassification: row.outcomeClassification ?? null,
                 knowledgeReferenceIds: row.knowledgeReferenceIds,
                 evidenceIds: row.evidenceIds,
                 parameterChanges: row.parameterChanges,
@@ -714,15 +763,15 @@ export class ResultPackageImporterService {
                 authoritativeContextId: row.authoritativeContextId ?? null,
                 benchmarkMode: row.benchmarkMode ?? 'UNSPECIFIED',
                 filamentProfileIdentity: row.filamentProfileIdentity ?? null,
-                measurementCompleteness: completeness,
-                ragEligible: completeness.ragEligible,
+                measurementCompleteness: row.measurementCompleteness ?? completeness,
+                ragEligible: row.ragEligible === true,
                 sceneSnapshotHash: row.sceneSnapshotHash ?? null,
                 sceneSnapshot: sceneSnapshot ?? null,
                 localFineZVerification: row.localFineZVerification ?? null,
                 importedFromRunnerMachine: manifest.runnerMachineId,
                 importedPackageId: manifest.packageId,
               } as unknown as Prisma.InputJsonValue,
-              parentCandidateId: row.parentCandidateId,
+              parentCandidateId: row.parentCandidateId ? row.parentCandidateId.slice(0, 64) : null,
               candidateHash: row.candidateHash,
               reproducibilityKey: row.reproducibilityKey,
               engineVersion: row.engineVersion,

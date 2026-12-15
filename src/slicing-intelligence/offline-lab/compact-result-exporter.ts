@@ -1,3 +1,5 @@
+import { evidenceEligibility } from './evidence-eligibility';
+import { summarizeEvidenceIdentity } from './evidence-identity';
 import { randomBytes } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -14,6 +16,7 @@ import {
   type CompactModelResultSummary,
   type CompactParetoFrontierEntry,
   type CompactResultManifest,
+  type ExperimentOutcomeClassification,
   OFFLINE_LAB_RUNNER_VERSION,
   RESULT_PACKAGE_SCHEMA_VERSION,
 } from './offline-lab-contracts';
@@ -78,6 +81,194 @@ function measureDirBytesSafe(dirPath: string): number {
   return total;
 }
 
+/**
+ * Explicitly classifies a virtual experiment outcome against its cell baseline (Phase 11.5 P1).
+ * Distinguishes: effective, RAG-eligible, baseline recovery, Pareto improvement, tradeoff,
+ * regressive candidate (preserved as useful negative evidence), and UNKNOWN physical validation.
+ */
+export function classifyExperimentOutcome(params: {
+  row: CompactExperimentRow;
+  baselineRow: CompactExperimentRow | null;
+  isParetoRank1: boolean;
+}): ExperimentOutcomeClassification {
+  const { row, baselineRow, isParetoRank1 } = params;
+  const isBaseline = row.archetype === 'baseline_replay' || row.strategy === 'immutable_baseline';
+  const isEffective = row.lifecycleStatus === 'effective';
+  const isRagEligible = Boolean(row.ragEligible && isEffective);
+
+  if (isBaseline) {
+    return {
+      isEffective,
+      isRagEligible,
+      isBaseline: true,
+      isBaselineRecovery: false,
+      isParetoImprovement: false,
+      isRegressiveCandidate: false,
+      physicalValidationStatus: 'UNKNOWN',
+      ragDoesNotImplySuperiorOrPhysicallyValidated: true,
+      outcomeLabel: isEffective ? 'baseline' : 'baseline_failed',
+      deltasVsBaseline: null,
+    };
+  }
+
+  if (!isEffective) {
+    return {
+      isEffective: false,
+      isRagEligible: false,
+      isBaseline: false,
+      isBaselineRecovery: false,
+      isParetoImprovement: false,
+      isRegressiveCandidate: false,
+      physicalValidationStatus: 'UNKNOWN',
+      ragDoesNotImplySuperiorOrPhysicallyValidated: true,
+      outcomeLabel: 'non_effective',
+      deltasVsBaseline: null,
+    };
+  }
+
+  // Baseline failed (e.g., slice_failure on Eiffel 0.4/0.6/0.8mm) and this candidate succeeded!
+  if (baselineRow && baselineRow.lifecycleStatus !== 'effective') {
+    return {
+      isEffective: true,
+      isRagEligible,
+      isBaseline: false,
+      isBaselineRecovery: true,
+      isParetoImprovement: isParetoRank1,
+      isRegressiveCandidate: false,
+      physicalValidationStatus: 'UNKNOWN',
+      ragDoesNotImplySuperiorOrPhysicallyValidated: true,
+      outcomeLabel: 'baseline_recovery',
+      deltasVsBaseline: null,
+    };
+  }
+
+  const bEval = baselineRow?.evaluationReport;
+  const cEval = row.evaluationReport;
+  if (!bEval || !cEval) {
+    return {
+      isEffective: true,
+      isRagEligible,
+      isBaseline: false,
+      isBaselineRecovery: false,
+      isParetoImprovement: isParetoRank1,
+      isRegressiveCandidate: false,
+      physicalValidationStatus: 'UNKNOWN',
+      ragDoesNotImplySuperiorOrPhysicallyValidated: true,
+      outcomeLabel: isParetoRank1 ? 'tradeoff_candidate' : 'regressive_candidate',
+      deltasVsBaseline: null,
+    };
+  }
+
+  const bTime = bEval.cost.estimatedPrintTimeSec;
+  const cTime = cEval.cost.estimatedPrintTimeSec;
+  const bMat = bEval.cost.totalMaterialGrams;
+  const cMat = cEval.cost.totalMaterialGrams;
+  const bQual = bEval.predictedQuality.compositeQualityIndex;
+  const cQual = cEval.predictedQuality.compositeQualityIndex;
+  const bRel = bEval.reliabilityRisk.compositeReliabilityIndex;
+  const cRel = cEval.reliabilityRisk.compositeReliabilityIndex;
+
+  const timePct =
+    bTime !== null && cTime !== null && bTime > 0
+      ? Math.round(((cTime - bTime) / bTime) * 10000) / 100
+      : null;
+  const materialPct =
+    bMat !== null && cMat !== null && bMat > 0
+      ? Math.round(((cMat - bMat) / bMat) * 10000) / 100
+      : null;
+  const qualityPoints = Math.round((cQual - bQual) * 100) / 100;
+  const reliabilityPoints = Math.round((cRel - bRel) * 100) / 100;
+
+  const betterTime = timePct !== null && timePct < -0.5;
+  const betterMat = materialPct !== null && materialPct < -0.5;
+  const betterQual = qualityPoints > 0.5;
+  const betterRel = reliabilityPoints > 0.5;
+
+  const worseTime = timePct !== null && timePct > 0.5;
+  const worseMat = materialPct !== null && materialPct > 0.5;
+  const worseQual = qualityPoints < -0.5;
+  const worseRel = reliabilityPoints < -0.5;
+
+  const anyBetter = betterTime || betterMat || betterQual || betterRel;
+  const anyWorse = worseTime || worseMat || worseQual || worseRel;
+
+  // Strictly dominates baseline (better on >=1 objective and worse on none)
+  const strictlyImprovesBaseline = anyBetter && !anyWorse;
+  // Strictly regressive (worse on >=1 objective and better on none, OR non-Pareto dominated)
+  const isRegressiveCandidate = (!anyBetter && anyWorse) || !isParetoRank1;
+  const isParetoImprovement = strictlyImprovesBaseline;
+
+  const outcomeLabel: ExperimentOutcomeClassification['outcomeLabel'] = strictlyImprovesBaseline
+    ? 'pareto_improvement'
+    : isRegressiveCandidate
+      ? 'regressive_candidate'
+      : 'tradeoff_candidate';
+
+  return {
+    isEffective: true,
+    isRagEligible,
+    isBaseline: false,
+    isBaselineRecovery: false,
+    isParetoImprovement,
+    isRegressiveCandidate,
+    physicalValidationStatus: 'UNKNOWN',
+    ragDoesNotImplySuperiorOrPhysicallyValidated: true,
+    outcomeLabel,
+    deltasVsBaseline: {
+      timePct,
+      materialPct,
+      qualityPoints,
+      reliabilityPoints,
+    },
+  };
+}
+
+function parseContextIdentityParts(
+  contextId: string | null | undefined,
+  profileSnap?: {
+    printerBrand?: string;
+    printerModel?: string;
+    nozzleDiameterMm?: number;
+    materialCode?: string;
+  } | null,
+): {
+  authoritativeContextId: string | null;
+  printerId: string | null;
+  nozzleDiameterMm: number | null;
+  materialFamily: string | null;
+} {
+  if (contextId && contextId.includes(':')) {
+    const parts = contextId.split(':');
+    if (parts.length >= 4) {
+      const nozzle = Number(parts[2]);
+      return {
+        authoritativeContextId: contextId,
+        printerId: `${parts[0]}:${parts[1]}`,
+        nozzleDiameterMm: Number.isFinite(nozzle) ? nozzle : null,
+        materialFamily: parts[3] || null,
+      };
+    }
+  }
+  if (profileSnap?.printerBrand && profileSnap?.printerModel && profileSnap?.nozzleDiameterMm && profileSnap?.materialCode) {
+    const b = String(profileSnap.printerBrand).toLowerCase();
+    const m = String(profileSnap.printerModel).toLowerCase();
+    const mat = String(profileSnap.materialCode).toUpperCase();
+    const ctxId = `${b}:${m}:${profileSnap.nozzleDiameterMm}:${mat}`;
+    return {
+      authoritativeContextId: ctxId,
+      printerId: `${b}:${m}`,
+      nozzleDiameterMm: Number(profileSnap.nozzleDiameterMm),
+      materialFamily: mat,
+    };
+  }
+  return {
+    authoritativeContextId: contextId ?? null,
+    printerId: null,
+    nozzleDiameterMm: null,
+    materialFamily: null,
+  };
+}
+
 export class CompactResultExporter {
   constructor(
     private readonly store: SqliteLabStore,
@@ -98,9 +289,9 @@ export class CompactResultExporter {
     }
 
     const exportId = `expres_${Date.now()}_${randomBytes(4).toString('hex')}`;
-    const models = this.store.listModelStates(batch.batchId);
-    const experiments = this.store.listAllExperiments(batch.batchId);
-    const failures = this.store.listFailures(batch.batchId);
+    const models = this.store.listModelStates();
+    const experiments = this.store.listAllExperiments();
+    const failures = this.store.listFailures();
     const knowledgeLinks = this.store.listKnowledgeProvenance();
     const artifactRefs = this.store.listArtifactRefs();
 
@@ -146,6 +337,7 @@ export class CompactResultExporter {
     }
 
     const configZipEntries: PortableZipEntry[] = [];
+    const exportedSnapshots = new Map<string, Record<string, unknown>>();
     const presentConfigHashes = new Set<string>();
     const missingReferences: string[] = [];
     for (const hash of [...referencedConfigHashes].sort()) {
@@ -154,6 +346,7 @@ export class CompactResultExporter {
         missingReferences.push(`config-snapshots/${hash}.json`);
         continue;
       }
+      exportedSnapshots.set(hash, snap as Record<string, unknown>);
       presentConfigHashes.add(hash);
       configZipEntries.push({
         name: `config-snapshots/${hash}.json`,
@@ -238,7 +431,16 @@ export class CompactResultExporter {
       })),
     };
 
-    // 4. Pareto Frontiers (`pareto-frontiers.json`)
+    // 4. Pareto Frontiers (`pareto-frontiers.json`) with unambiguous context identity (Phase 11.5 P2)
+    //    AND explicit outcomeClassification on every experiment row (Phase 11.5 P1)!
+    const pkgProfileSnap = this.store.getSnapshot<{
+      printerBrand?: string;
+      printerModel?: string;
+      nozzleDiameterMm?: number;
+      materialCode?: string;
+    }>('pkg_profiles');
+
+    const classifiedByExpId = new Map<string, ExperimentOutcomeClassification>();
     const paretoFrontiers: CompactParetoFrontierEntry[] = models.map((m) => {
       const modelExps = experiments.filter((e) => e.modelHash === m.modelHash);
       const counts: Record<CandidateLifecycleStatus, number> = {
@@ -258,8 +460,38 @@ export class CompactResultExporter {
         .listParetoArchive(batch.batchId, m.modelHash)
         .filter((p) => p.paretoRank === 1)
         .map((p) => p.candidateId);
+      const paretoSet = new Set(paretoIds);
+
+      const rawContextId = modelExps.find((e) => e.authoritativeContextId)?.authoritativeContextId ?? null;
+      const ctxIdentity = parseContextIdentityParts(rawContextId, pkgProfileSnap);
+      const baselineRow =
+        modelExps.find((e) => e.archetype === 'baseline_replay' || e.strategy === 'immutable_baseline') ?? null;
+
+      const candidateLineage = modelExps.map((e) => {
+        const cls = classifyExperimentOutcome({
+          row: e,
+          baselineRow,
+          isParetoRank1: paretoSet.has(e.candidateId),
+        });
+        classifiedByExpId.set(e.experimentId, cls);
+        return {
+          candidateId: e.candidateId,
+          parentCandidateId: e.parentCandidateId ?? null,
+          strategy: e.strategy,
+          lifecycleStatus: e.lifecycleStatus,
+          isParetoOptimal: paretoSet.has(e.candidateId),
+          outcomeLabel: cls.outcomeLabel,
+        };
+      });
 
       return {
+        authoritativeContextId: ctxIdentity.authoritativeContextId,
+        printerId: ctxIdentity.printerId,
+        nozzleDiameterMm: ctxIdentity.nozzleDiameterMm,
+        materialFamily: ctxIdentity.materialFamily,
+        frontierKey: ctxIdentity.authoritativeContextId
+          ? `${m.modelHash}::${ctxIdentity.authoritativeContextId}`
+          : m.modelHash,
         modelHash: m.modelHash,
         modelId: m.modelId,
         filename: m.filename,
@@ -267,8 +499,59 @@ export class CompactResultExporter {
         countsByLifecycleStatus: counts,
         validUniqueEffectiveCount: modelExps.filter((e) => e.countsAsUniqueExperiment).length,
         paretoFrontierCandidateIds: paretoIds,
+        candidateLineage,
         allPhysicalQcUnknownWarning: modelExps.every((e) => e.physicalQcStatus === 'UNKNOWN'),
       };
+    });
+
+    // Build map of experimentId -> VPQE completeness so candidates referencing incomplete baselines/parents are never RAG-eligible!
+    const expVpqeCompleteById = new Map<string, boolean>();
+    const baselineCompleteByModel = new Map<string, boolean>();
+    for (const e of experiments) {
+      const eff = e.effectiveConfigHash ? exportedSnapshots.get(e.effectiveConfigHash) : null;
+      const vpqe = (e.vpqeSummary ?? eff?.vpqeSummary) as Record<string, any> | null | undefined;
+      const isComplete =
+        (!e.optimizerVersion.startsWith('3.') && !e.optimizerVersion.startsWith('4.')) ||
+        Boolean(
+          vpqe &&
+            !vpqe.skippedReason &&
+            vpqe.surface?.status === 'complete_for_scope' &&
+            vpqe.support?.status === 'complete_for_scope',
+        );
+      expVpqeCompleteById.set(e.experimentId, isComplete);
+      if (e.archetype === 'baseline_replay' || e.roundIndex === 0) {
+        const key = `${e.batchId}:${e.modelHash}`;
+        baselineCompleteByModel.set(key, (baselineCompleteByModel.get(key) ?? false) || isComplete);
+      }
+    }
+
+    // Attach explicit outcomeClassification to exported experiment rows (preserving negative evidence cleanly!)
+    const enrichedExperiments: CompactExperimentRow[] = experiments.map((e) => {
+      const effective = e.effectiveConfigHash ? exportedSnapshots.get(e.effectiveConfigHash) : null;
+      const v3Eval = (e.v3Evaluation ?? effective?.v3Evaluation) as Record<string, any> | null | undefined;
+      let referenceComplete = true;
+      if ((e.optimizerVersion.startsWith('3.') || e.optimizerVersion.startsWith('4.')) && e.roundIndex > 0) {
+        const parentId = v3Eval?.parentExperimentId;
+        const baseId = v3Eval?.baselineExperimentId;
+        if (parentId && expVpqeCompleteById.has(parentId) && !expVpqeCompleteById.get(parentId)) {
+          referenceComplete = false;
+        }
+        if (baseId && expVpqeCompleteById.has(baseId) && !expVpqeCompleteById.get(baseId)) {
+          referenceComplete = false;
+        }
+        const cellKey = `${e.batchId}:${e.modelHash}`;
+        if (baselineCompleteByModel.has(cellKey) && !baselineCompleteByModel.get(cellKey)) {
+          referenceComplete = false;
+        }
+      }
+      const measurementCompleteness = evidenceEligibility(
+        e,
+        e.vpqeSummary ?? effective?.vpqeSummary,
+        v3Eval,
+        referenceComplete,
+      );
+      return { ...e, measurementCompleteness, ragEligible: measurementCompleteness.ragEligible,
+        outcomeClassification: { ...(e.outcomeClassification ?? classifiedByExpId.get(e.experimentId)!), isRagEligible: measurementCompleteness.ragEligible } };
     });
 
     // 5. Retained G-code Artifacts (`selected-gcodes/<hash>.gcode.gz`) & `artifact-manifest.json`
@@ -319,7 +602,7 @@ export class CompactResultExporter {
     }
 
     // 6. Compress `experiments.jsonl.gz` & `failures.jsonl`
-    const experimentsJsonl = experiments.map((e) => JSON.stringify(e)).join('\n');
+    const experimentsJsonl = enrichedExperiments.map((e) => JSON.stringify(e)).join('\n');
     const experimentsGz = gzipSync(Buffer.from(experimentsJsonl ? `${experimentsJsonl}\n` : '', 'utf8'));
     const failuresJsonl = failures.map((f) => JSON.stringify(f)).join('\n');
 
@@ -329,6 +612,7 @@ export class CompactResultExporter {
     const effectiveRows = experiments.filter((e) => e.lifecycleStatus === 'effective');
     let effectiveCompleteCount = 0;
     let ragEligibleCount = 0;
+    const eligibleExportIds = new Set(enrichedExperiments.filter(r => r.ragEligible).map(r => r.experimentId));
     for (const row of effectiveRows) {
       const comp = validateMeasurementCompleteness({
         lifecycleStatus: row.lifecycleStatus,
@@ -342,7 +626,7 @@ export class CompactResultExporter {
         evaluationReport: row.evaluationReport,
       });
       if (comp.complete) effectiveCompleteCount++;
-      if (comp.ragEligible) ragEligibleCount++;
+      if (eligibleExportIds.has(row.experimentId)) ragEligibleCount++;
     }
 
     const manifest: CompactResultManifest = {
@@ -368,7 +652,8 @@ export class CompactResultExporter {
         missingReferences: [],
       },
       retentionPolicy: batch.retentionPolicy,
-      pinnedVersions: batch.manifest.pinnedVersions,
+      ...summarizeEvidenceIdentity(experiments, batch.manifest.pinnedVersions),
+      completionSemantics: 'completed means terminal cells (budget/convergence/failure), not planned attempts equal distinct records; dedup preserves evidence',
       totals: {
         modelsTotal: models.length,
         modelsCompleted: models.filter((m) => m.status === 'completed').length,

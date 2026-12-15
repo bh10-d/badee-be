@@ -82,6 +82,7 @@ export interface PrinterCapabilities {
   emergencyStop: boolean;
   setTemperature: boolean;
   home: boolean;
+  axisJog?: boolean;
   light: boolean;
   camera: boolean;
   multiMaterial: boolean;

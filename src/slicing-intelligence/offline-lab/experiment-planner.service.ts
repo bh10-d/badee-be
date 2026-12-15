@@ -1,3 +1,4 @@
+import type { RuntimeSelection } from './runtime-identity';
 import { createHash, randomBytes } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -72,6 +73,7 @@ export const OPTIMIZATION_PRESET_BUDGETS: Record<
 };
 
 export interface ExperimentPlanRequest {
+  runtimeSettings?: RuntimeSelection;
   modelsDirectory: string;
   workspaceDir: string;
   globalSplitManifestPath?: string | null;
@@ -238,6 +240,7 @@ export interface ExperimentPlanPreview {
 }
 
 export interface ImmutablePlanSnapshot {
+  plannedCells?: Array<{ modelHash: string; contextId: string }>;
   schemaVersion: '2.0.0';
   planId: string;
   createdAt: string;
@@ -311,13 +314,13 @@ function deterministicHashOrder(seed: number, value: string): string {
  * Inspects existing per-context SQLite databases quickly to determine committed experiment counts
  * and completion states per `(modelHash, contextId)` without parsing full JSON blobs.
  */
-export function probeExistingCellProgress(workspaceDir: string): {
-  byCell: Map<string, { committed: number; baselineDone: boolean; modelCompleted: boolean }>;
+export function probeExistingCellProgress(workspaceDir: string, runtime?: RuntimeSelection): {
+  byCell: Map<string, { committed: number; executedAttempts?: number; baselineDone: boolean; modelCompleted: boolean }>;
   totalCommittedByModel: Map<string, number>;
   completedContextsByModel: Map<string, Set<string>>;
   touchedContextsByModel: Map<string, Set<string>>;
 } {
-  const byCell = new Map<string, { committed: number; baselineDone: boolean; modelCompleted: boolean }>();
+  const byCell = new Map<string, { committed: number; executedAttempts?: number; baselineDone: boolean; modelCompleted: boolean }>();
   const totalCommittedByModel = new Map<string, number>();
   const completedContextsByModel = new Map<string, Set<string>>();
   const touchedContextsByModel = new Map<string, Set<string>>();
@@ -331,29 +334,23 @@ export function probeExistingCellProgress(workspaceDir: string): {
     if (!ent.isDirectory()) continue;
     const dbFile = path.join(contextsRoot, ent.name, 'lab-state.sqlite');
     if (!fs.existsSync(dbFile)) continue;
-    const store = new SqliteLabStore(dbFile);
+    const store = new SqliteLabStore(dbFile, { readOnly: true });
     try {
       const active = store.getActiveBatch();
-      const exps = active ? store.listAllExperiments(active.batchId) : store.listAllExperiments();
-      const models = active ? store.listModelStates(active.batchId) : [];
-
-      let resolvedCtxId = ent.name.replace(/_/g, ':');
-      for (const e of exps) {
-        if (e.authoritativeContextId) {
-          resolvedCtxId = e.authoritativeContextId;
-          break;
-        }
-      }
+      if (runtime && (!active || active.manifest.pinnedVersions.engineVersion !== (runtime.engineVersion ?? 'OrcaSlicer 2.5.3') || active.manifest.pinnedVersions.optimizerVersion !== runtime.optimizerVersion || active.manifest.pinnedVersions.analyzerVersion !== runtime.analyzerVersion || (active.manifest.runtimeSettings?.vpqeMode ?? 'off') !== runtime.vpqeMode)) continue;
+      const summary = store.getFastCellProgressSummary(active?.batchId);
+      const resolvedCtxId = summary.resolvedContextId || ent.name.replace(/_/g, ':');
 
       const modelCompletedSet = new Set(
-        models.filter((m) => m.status === 'completed').map((m) => m.modelHash),
+        summary.models.filter((m) => m.status === 'completed').map((m) => m.modelHash),
       );
 
-      for (const m of models) {
+      for (const m of summary.models) {
         const key = `${m.modelHash}::${resolvedCtxId}`;
         if (!byCell.has(key)) {
           byCell.set(key, {
             committed: 0,
+            executedAttempts: m.completedCount,
             baselineDone: false,
             modelCompleted: m.status === 'completed',
           });
@@ -365,21 +362,21 @@ export function probeExistingCellProgress(workspaceDir: string): {
         }
       }
 
-      for (const e of exps) {
-        const ctxId = e.authoritativeContextId || resolvedCtxId;
+      for (const e of summary.experimentsByModel) {
+        const ctxId = e.contextId || resolvedCtxId;
         const key = `${e.modelHash}::${ctxId}`;
         const prev = byCell.get(key) ?? {
           committed: 0,
           baselineDone: false,
           modelCompleted: modelCompletedSet.has(e.modelHash),
         };
-        prev.committed += 1;
-        if (e.archetype === 'baseline_replay' || e.strategy === 'immutable_baseline') {
+        prev.committed += e.committed;
+        if (e.baselineDone) {
           prev.baselineDone = true;
         }
         byCell.set(key, prev);
 
-        totalCommittedByModel.set(e.modelHash, (totalCommittedByModel.get(e.modelHash) ?? 0) + 1);
+        totalCommittedByModel.set(e.modelHash, (totalCommittedByModel.get(e.modelHash) ?? 0) + e.committed);
         const touched = touchedContextsByModel.get(e.modelHash) ?? new Set<string>();
         touched.add(ctxId);
         touchedContextsByModel.set(e.modelHash, touched);
@@ -790,7 +787,7 @@ export class ExperimentPlannerService {
     );
     const blockedContexts = consideredContexts.filter((c) => c.status !== 'eligible_virtual_slicing');
 
-    const progress = probeExistingCellProgress(req.workspaceDir);
+    const progress = probeExistingCellProgress(req.workspaceDir, req.runtimeSettings);
     const modelsByHash = new Map(cat.models.map((m) => [m.stlSha256, m]));
 
     // Helper to build PlannedModelItem for any discovered model against the currently selected contexts
@@ -945,7 +942,8 @@ export class ExperimentPlannerService {
         const committedCount = prev?.committed ?? 0;
         const baselineAlreadyCommitted = prev?.baselineDone ?? false;
         const cellCompleted = Boolean(prev?.modelCompleted || committedCount >= candidateBudgetCeiling);
-        const remainingNewBudget = cellCompleted ? 0 : Math.max(0, candidateBudgetCeiling - committedCount);
+        const attempted = Math.max(committedCount, prev?.executedAttempts ?? 0);
+        const remainingNewBudget = cellCompleted ? 0 : Math.max(0, candidateBudgetCeiling - attempted);
 
         cells.push({
           cellId: `${model.modelId}::${ctx.contextId}`,
@@ -1031,7 +1029,7 @@ export class ExperimentPlannerService {
         : null;
     const runtimeUncertaintyNote = runtimeCalibrated
       ? `Ước lượng dựa trên tốc độ đo end-to-end gần nhất (~${measuredRate.toFixed(1)} exp/phút) kèm biên dao động theo độ phức tạp STL và cơ chế dừng sớm.`
-      : 'Đang hiệu chỉnh — chạy Auto Benchmark hoặc chờ hoàn tất 6 lượt đầu để ước lượng thời gian thực tế trên máy này.';
+      : 'Chưa có benchmark khớp engine, optimizer, VPQE và độ phức tạp STL; không dùng tốc độ fixture cũ để dự báo. Khi chạy, theo dõi tốc độ end-to-end của phiên hiện tại.';
 
     // Realistic MINIMAL storage range (~3.5–8 KB compressed ZIP per experiment, ~25–65 KB SQLite per experiment)
     const totalAfterRun = reusableCommittedExperiments + effectiveAttemptsLimit;
@@ -1059,7 +1057,7 @@ export class ExperimentPlannerService {
       planId,
       generatedAt,
       registryDigest,
-      engineVersion: 'OrcaSlicer 2.3.0',
+      engineVersion: req.runtimeSettings?.engineVersion ?? 'OrcaSlicer 2.5.3',
       analyzerVersion: CANONICAL_MEASUREMENT_ANALYZER_VERSION,
       runnerVersion: OFFLINE_LAB_RUNNER_VERSION,
       requestSummary: {
@@ -1155,6 +1153,7 @@ export class ExperimentPlannerService {
     };
 
     const snapshot: ImmutablePlanSnapshot = {
+      plannedCells: cells.map(c => ({ modelHash: c.modelHash, contextId: c.contextId })),
       schemaVersion: '2.0.0',
       planId,
       createdAt: generatedAt,

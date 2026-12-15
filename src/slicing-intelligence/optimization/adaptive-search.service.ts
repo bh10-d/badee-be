@@ -323,20 +323,22 @@ export class AdaptiveSearchService {
     // -----------------------------------------------------------------------
     // ROUND 0 — Immutable Baseline Seed
     // -----------------------------------------------------------------------
-    if (input.roundIndex === 0 && !baselineObs) {
-      pushIfNovel({
-        candidateId: `r0_baseline_${input.modelHash.slice(0, 8)}`,
-        archetype: 'baseline_replay',
-        strategy: 'immutable_baseline',
-        roundIndex: 0,
-        parentCandidateId: null,
-        resolvedSnapshot: baselineSnap,
-        sceneSnapshot: {},
-        proposal: null,
-        rationale: 'Immutable baseline reference replay prior to adaptive search',
-        knowledgeIds: [],
-        evidenceIds: [],
-      });
+    if (input.roundIndex === 0) {
+      if (!baselineObs) {
+        pushIfNovel({
+          candidateId: `r0_baseline_${input.modelHash.slice(0, 8)}`,
+          archetype: 'baseline_replay',
+          strategy: 'immutable_baseline',
+          roundIndex: 0,
+          parentCandidateId: null,
+          resolvedSnapshot: baselineSnap,
+          sceneSnapshot: {},
+          proposal: null,
+          rationale: 'Immutable baseline reference replay prior to adaptive search',
+          knowledgeIds: [],
+          evidenceIds: [],
+        });
+      }
       return planned;
     }
 

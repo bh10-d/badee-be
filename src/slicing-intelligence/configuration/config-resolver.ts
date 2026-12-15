@@ -408,6 +408,109 @@ export function resolveConfiguration(input: ResolveConfigurationInput): Resolved
     }
   }
 
+  // Phase 12.2 P0: Authoritative OrcaSlicer Tree Support nozzle-compatibility invariant.
+  // OrcaSlicer C++ Print::validate() rejects tree support with exit 205 ("Organic support tree tip
+  // diameter must not be smaller than support material extrusion width") whenever support_line_width
+  // exceeds tree_support_tip_diameter (default 0.8mm, exceeded by 0.82mm on 0.8mm nozzles).
+  const supportEnabled =
+    resolved.process.enable_support === true ||
+    resolved.process.enable_support === 1 ||
+    resolved.process.enable_support === '1' ||
+    resolved.process.enable_support === 'true';
+  const supportTypeStr = String(resolved.process.support_type ?? '').toLowerCase();
+  if (supportEnabled && supportTypeStr.startsWith('tree')) {
+    const rawNozzle = resolved.printer.nozzle_diameter;
+    const nozzleMm =
+      typeof rawNozzle === 'number' && Number.isFinite(rawNozzle) && rawNozzle > 0
+        ? rawNozzle
+        : typeof rawNozzle === 'string' && Number.isFinite(Number(rawNozzle)) && Number(rawNozzle) > 0
+          ? Number(rawNozzle)
+          : 0.4;
+    const parseLineWidthMm = (val: unknown): number | null => {
+      if (typeof val === 'number' && Number.isFinite(val) && val > 0) return val;
+      if (typeof val === 'string') {
+        const trimmed = val.trim();
+        if (trimmed.endsWith('%')) {
+          const pct = Number(trimmed.slice(0, -1));
+          if (Number.isFinite(pct) && pct > 0) return (nozzleMm * pct) / 100;
+        } else {
+          const n = Number(trimmed);
+          if (Number.isFinite(n) && n > 0) return n;
+        }
+      }
+      return null;
+    };
+    const supportLineWidthMm =
+      parseLineWidthMm(resolved.process.support_line_width) ??
+      parseLineWidthMm(resolved.process.line_width) ??
+      Math.round(nozzleMm * 1.05 * 100) / 100;
+    const currentTipRaw = resolved.process.tree_support_tip_diameter;
+    const currentTipMm =
+      typeof currentTipRaw === 'number' && Number.isFinite(currentTipRaw) && currentTipRaw > 0
+        ? currentTipRaw
+        : typeof currentTipRaw === 'string' && Number.isFinite(Number(currentTipRaw)) && Number(currentTipRaw) > 0
+          ? Number(currentTipRaw)
+          : 0.8; // OrcaSlicer upstream default
+    if (currentTipMm < supportLineWidthMm) {
+      const minSafeTipMm = Math.round(Math.max(supportLineWidthMm + 0.05, nozzleMm * 1.15) * 100) / 100;
+      resolved.process.tree_support_tip_diameter = minSafeTipMm;
+      provenance['process:tree_support_tip_diameter'] = {
+        parameter: 'tree_support_tip_diameter',
+        target: 'process',
+        effectiveValue: minSafeTipMm,
+        layer: 'hardware_constraints',
+        source: 'physics',
+        scope: 'experiment',
+        patchId: 'hw_tree_tip_diameter',
+        evidenceIds: [`nozzle:${nozzleMm}mm`, `support_line_width:${supportLineWidthMm.toFixed(2)}mm`],
+        reason: `Scaled tree_support_tip_diameter ${currentTipMm}mm -> ${minSafeTipMm}mm (>= support_line_width ${supportLineWidthMm.toFixed(2)}mm on ${nozzleMm}mm nozzle)`,
+        confidence: 1.0,
+        clampedByHardware: true,
+        preClampValue: currentTipRaw ?? 0.8,
+      };
+      clampedPatches.push({
+        target: 'process',
+        parameter: 'tree_support_tip_diameter',
+        originalValue: currentTipRaw ?? 0.8,
+        clampedValue: minSafeTipMm,
+        reason: `OrcaSlicer tree support constraint: scaled tree_support_tip_diameter ${currentTipMm}mm -> ${minSafeTipMm}mm (>= support_line_width ${supportLineWidthMm.toFixed(2)}mm on ${nozzleMm}mm nozzle)`,
+      });
+    }
+    const effectiveTipMm = Number(resolved.process.tree_support_tip_diameter ?? currentTipMm);
+    const currentBranchRaw = resolved.process.tree_support_branch_diameter;
+    const currentBranchMm =
+      typeof currentBranchRaw === 'number' && Number.isFinite(currentBranchRaw) && currentBranchRaw > 0
+        ? currentBranchRaw
+        : typeof currentBranchRaw === 'string' && Number.isFinite(Number(currentBranchRaw)) && Number(currentBranchRaw) > 0
+          ? Number(currentBranchRaw)
+          : 2.0;
+    const minSafeBranchMm = Math.round(Math.max(2.0, effectiveTipMm * 2.2) * 100) / 100;
+    if (currentBranchMm < minSafeBranchMm) {
+      resolved.process.tree_support_branch_diameter = minSafeBranchMm;
+      provenance['process:tree_support_branch_diameter'] = {
+        parameter: 'tree_support_branch_diameter',
+        target: 'process',
+        effectiveValue: minSafeBranchMm,
+        layer: 'hardware_constraints',
+        source: 'physics',
+        scope: 'experiment',
+        patchId: 'hw_tree_branch_diameter',
+        evidenceIds: [`tree_support_tip_diameter:${effectiveTipMm}mm`],
+        reason: `Scaled tree_support_branch_diameter ${currentBranchMm}mm -> ${minSafeBranchMm}mm (>= 2.2x tip diameter ${effectiveTipMm}mm)`,
+        confidence: 1.0,
+        clampedByHardware: true,
+        preClampValue: currentBranchRaw ?? 2.0,
+      };
+      clampedPatches.push({
+        target: 'process',
+        parameter: 'tree_support_branch_diameter',
+        originalValue: currentBranchRaw ?? 2.0,
+        clampedValue: minSafeBranchMm,
+        reason: `OrcaSlicer tree support constraint: scaled tree_support_branch_diameter ${currentBranchMm}mm -> ${minSafeBranchMm}mm (>= 2.2x tip diameter ${effectiveTipMm}mm)`,
+      });
+    }
+  }
+
   // Deep-freeze resolved config maps to guarantee snapshot immutability
   const frozenResolved: ConfigurationTargetBundle = Object.freeze({
     process: Object.freeze({ ...resolved.process }),

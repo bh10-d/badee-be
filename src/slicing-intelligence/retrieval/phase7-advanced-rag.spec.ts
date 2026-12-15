@@ -161,6 +161,7 @@ describe('Phase 7 — Advanced RAG Evaluation, Compatibility Guards, Causal Grap
   rag.registerKnowledge(entries, evidences);
   rag.registerVirtualExperiments([
     {
+      ragEligible: true, measurementComplete: true, lifecycleStatus: 'effective', provenanceVerified: true,
       id: 've_dev_1',
       modelHash: 'm1',
       modelFamily: 'statue_a',
@@ -174,6 +175,7 @@ describe('Phase 7 — Advanced RAG Evaluation, Compatibility Guards, Causal Grap
       evaluationSummary: { quality: 88 },
     },
     {
+      ragEligible: true, measurementComplete: true, lifecycleStatus: 'effective', provenanceVerified: true,
       id: 've_heldout_secret',
       modelHash: 'm_secret',
       modelFamily: 'statue_heldout',

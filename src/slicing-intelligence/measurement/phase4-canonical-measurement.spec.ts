@@ -9,6 +9,37 @@ import {
 describe('Phase 4 — Canonical Full-Resolution Streaming G-code Measurement Engine', () => {
   const engine = new CanonicalGcodeMeasurementService();
 
+  it('includes both endpoint heights and vertical motion without inventing nominal layers', () => {
+    const measured = engine.measure(
+      [
+        'M83',
+        ';LAYER_CHANGE',
+        ';Z:0.2',
+        ';TYPE:Outer wall',
+        'G0 X0 Y0 Z3 F600',
+        'G1 X4 Z0 E1 F600',
+        'G1 Z3 E1 F600',
+        'G0 Z4 F1200',
+      ].join('\n'),
+    );
+    expect(measured.boundingBoxes.object.minZ).toBe(0);
+    expect(measured.boundingBoxes.object.maxZ).toBe(3);
+    expect(measured.motion.extrusionDistanceMm).toBe(8);
+    expect(measured.motion.travelDistanceMm).toBe(4);
+    expect(measured.layers.objectLayerCount).toBe(1);
+  });
+
+  it.each(['Outer wall', 'Support', 'Brim', 'Custom'])(
+    'retains descending start height for %s bounds',
+    (role) => {
+      const measured = engine.measure(
+        `M83\n;LAYER_CHANGE\n;Z:0.2\n;TYPE:${role}\nG0 X0 Y0 Z3\nG1 X4 Z0 E1 F600`,
+      );
+      expect(measured.boundingBoxes.completeToolpath.maxZ).toBe(3);
+      expect(measured.boundingBoxes.completeToolpath.minZ).toBe(0);
+    },
+  );
+
   it('measures G90/G91, M82/M83, G92, G2/G3 arcs, wipe, retract, Z-hop, and ABS density accurately', () => {
     const gcode = [
       '; filament_density = 1.04',

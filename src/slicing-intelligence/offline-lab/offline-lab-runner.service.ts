@@ -70,9 +70,11 @@ import {
 import { ArtifactRetentionManager, type RetentionEnforcementSummary } from './retention-manager';
 import {
   createStandaloneIntelligenceCore,
+  DirectOrcaCliAdapter,
   resolveOfflineSlicerAdapter,
   type StandaloneIntelligenceCore,
 } from './shared-core-runtime';
+import { verifyRuntimeEngine } from './runtime-identity';
 import { type LabBatchStatus, SqliteLabStore, type StoredModelState } from './sqlite-lab-store';
 
 /**
@@ -179,6 +181,7 @@ export class OfflineLabRunner {
   readonly retentionManager: ArtifactRetentionManager;
   readonly resultExporter: CompactResultExporter;
   private readonly slicerAdapter: SlicerExecutionAdapter;
+  private verifiedEngineVersion: string | null = null;
 
   constructor(opts: OfflineLabWorkspaceOptions) {
     this.workspaceDir = path.resolve(opts.workspaceDir);
@@ -1796,8 +1799,8 @@ export class OfflineLabRunner {
       batchId,
       createdAt: nowIso,
       exportedByHost: this.runnerMachineId,
-      pinnedVersions: hostCtx.manifest?.pinnedVersions ?? {
-        engineVersion: 'OrcaSlicer 2.3.0',
+      pinnedVersions: {
+        engineVersion: this.verifiedEngineVersion ?? 'OrcaSlicer 2.5.3',
         analyzerVersion: CANONICAL_MEASUREMENT_ANALYZER_VERSION,
         optimizerVersion: '2.2.0-adaptive',
         knowledgeSnapshotVersion: knowledgePayload.snapshotVersion,
@@ -1902,7 +1905,9 @@ export class OfflineLabRunner {
     status: OfflineLabStatusReport;
   }> {
     const config = OfflineLabExecutionConfigSchema.parse(rawConfig);
+    if (this.slicerAdapter instanceof DirectOrcaCliAdapter) this.verifiedEngineVersion = (await verifyRuntimeEngine()).engineVersion;
     const active = this.store.getActiveBatch();
+    if (active && this.verifiedEngineVersion && active.manifest.pinnedVersions.engineVersion !== this.verifiedEngineVersion) throw new Error('SESSION_ENGINE_MISMATCH: use a new Dashboard session; historical evidence is preserved');
     if (active) {
       // Phase 11.2 Final Gate Section 5: NEVER re-slice an already-completed context on resume!
       if (active.status === 'completed') {

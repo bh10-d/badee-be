@@ -109,6 +109,7 @@ export interface ExperimentSearchStrategySettings {
 }
 
 export interface ExperimentPackageManifest {
+  runtimeSettings?: import('./runtime-identity').RuntimeSelection;
   schemaVersion: typeof EXPERIMENT_PACKAGE_SCHEMA_VERSION;
   packageId: string;
   batchId: string;
@@ -186,6 +187,8 @@ export interface OfflineVirtualExperienceSnapshotPayload {
 // ---------------------------------------------------------------------------
 
 export interface CompactExperimentRow {
+  vpqeSummary?: unknown;
+  v3Evaluation?: unknown;
   experimentId: string;
   batchId: string;
   modelId: string;
@@ -253,6 +256,8 @@ export interface CompactExperimentRow {
   /** Phase 11.2 Final Gate Section 1: Blocking 9-metric schema completeness & RAG eligibility gate */
   measurementCompleteness?: MeasurementCompletenessReport | null;
   ragEligible?: boolean;
+  /** Phase 11.5 P1: Explicit semantic distinction between effective, RAG-eligible, recovery, Pareto improvement & regressive evidence */
+  outcomeClassification?: ExperimentOutcomeClassification | null;
   validationResult: VirtualExperimentRecordV2['validationResult'];
   /** True ONLY when OrcaSlicer was actually executed (false for pre-slice safety blocks or unsupported configs). */
   orcaInvoked?: boolean;
@@ -296,7 +301,39 @@ export interface CompactKnowledgeReferenceSummary {
   }>;
 }
 
+export interface ExperimentOutcomeClassification {
+  isEffective: boolean;
+  isRagEligible: boolean;
+  isBaseline: boolean;
+  isBaselineRecovery: boolean;
+  isParetoImprovement: boolean;
+  isRegressiveCandidate: boolean;
+  physicalValidationStatus: 'UNKNOWN';
+  ragDoesNotImplySuperiorOrPhysicallyValidated: true;
+  outcomeLabel:
+    | 'baseline'
+    | 'baseline_failed'
+    | 'baseline_recovery'
+    | 'pareto_improvement'
+    | 'tradeoff_candidate'
+    | 'regressive_candidate'
+    | 'non_effective';
+  deltasVsBaseline: {
+    timePct: number | null;
+    materialPct: number | null;
+    qualityPoints: number | null;
+    reliabilityPoints: number | null;
+  } | null;
+}
+
 export interface CompactParetoFrontierEntry {
+  /** Phase 11.5 P2: Unambiguous hardware context identity (printer:model:nozzle:material) */
+  authoritativeContextId?: string | null;
+  printerId?: string | null;
+  nozzleDiameterMm?: number | null;
+  materialFamily?: string | null;
+  /** Unique isolation key `${modelHash}::${authoritativeContextId}` */
+  frontierKey?: string;
   modelHash: string;
   modelId: string;
   filename: string;
@@ -304,6 +341,15 @@ export interface CompactParetoFrontierEntry {
   countsByLifecycleStatus: Record<CandidateLifecycleStatus, number>;
   validUniqueEffectiveCount: number;
   paretoFrontierCandidateIds: string[];
+  /** Candidate lineage strictly scoped to this (modelHash, authoritativeContextId) cell */
+  candidateLineage?: Array<{
+    candidateId: string;
+    parentCandidateId: string | null;
+    strategy: string;
+    lifecycleStatus: CandidateLifecycleStatus;
+    isParetoOptimal: boolean;
+    outcomeLabel?: ExperimentOutcomeClassification['outcomeLabel'];
+  }>;
   allPhysicalQcUnknownWarning: boolean;
 }
 
@@ -330,6 +376,9 @@ export interface CompactArtifactManifestEntry {
 }
 
 export interface CompactResultManifest {
+  sessionSummary?: Record<string, unknown>;
+  identityInventory?: Array<{ engineVersion: string; observedEngineVersion: string | null; analyzerVersion: string; optimizerVersion: string; records: number }>;
+  completionSemantics?: string;
   schemaVersion: typeof RESULT_PACKAGE_SCHEMA_VERSION;
   exportId: string;
   packageId: string;
@@ -452,6 +501,9 @@ export const ExperimentPackageManifestSchema = z.object({
 });
 
 export const CompactResultManifestSchema = z.object({
+  sessionSummary: z.record(z.unknown()).optional(),
+  identityInventory: z.array(z.object({ engineVersion: z.string(), observedEngineVersion: z.string().nullable(), analyzerVersion: z.string(), optimizerVersion: z.string(), records: z.number().int().positive() })).optional(),
+  completionSemantics: z.string().optional(),
   schemaVersion: z.literal(RESULT_PACKAGE_SCHEMA_VERSION),
   exportId: z.string().min(4),
   packageId: z.string().min(4),

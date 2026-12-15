@@ -8,6 +8,8 @@ export interface FlashForgeDetailResult {
   ok: boolean;
   authRejected: boolean;
   snMismatch: boolean;
+  lanModeDisabled: boolean;
+  errorCode?: number;
   errorMessage?: string;
   detail?: Record<string, unknown>;
 }
@@ -41,6 +43,7 @@ export function extractFlashForgeDetailPayload(raw: unknown): FlashForgeDetailRe
       ok: false,
       authRejected: false,
       snMismatch: false,
+      lanModeDisabled: false,
       errorMessage: 'Empty or invalid JSON response',
     };
   }
@@ -49,17 +52,31 @@ export function extractFlashForgeDetailPayload(raw: unknown): FlashForgeDetailRe
   const msg = strOrNull(root.msg) ?? strOrNull(root.message) ?? '';
   if (code !== null && code !== 0) {
     const snMismatch = /\bsn\b|serial/i.test(msg);
-    const authRejected = snMismatch || /check\s*code|auth|token|unauthorized|forbid|refuse/i.test(msg);
+    const lanModeDisabled = code === -2 || /lan\s*mode/i.test(msg);
+    const authRejected =
+      snMismatch ||
+      lanModeDisabled ||
+      code === 1 ||
+      /check\s*code|access\s*code|auth|token|unauthorized|forbid|refuse/i.test(msg);
     return {
       ok: false,
       authRejected,
       snMismatch,
+      lanModeDisabled,
+      errorCode: code,
       errorMessage: msg || `FlashForge API error code ${code}`,
     };
   }
 
-  const nested = asObj(root.detail) ?? asObj(root.data) ?? root;
-  return { ok: true, authRejected: false, snMismatch: false, detail: nested };
+  const nested = asObj(root.detail) ?? asObj(root.data) ?? asObj(root.product) ?? root;
+  return {
+    ok: true,
+    authRejected: false,
+    snMismatch: false,
+    lanModeDisabled: false,
+    errorCode: code ?? 0,
+    detail: nested,
+  };
 }
 
 export function mapFlashForgeStatus(rawStatus: unknown): {
@@ -147,6 +164,16 @@ function extractToolheadSlots(
   activeNozzleTarget: number | null;
   fromTelemetry: boolean;
 } {
+  const nozzleTemps = Array.isArray(detail.nozzleTemps) ? detail.nozzleTemps.map(numOrNull) : null;
+  const nozzleTargetTemps = Array.isArray(detail.nozzleTargetTemps)
+    ? detail.nozzleTargetTemps.map(numOrNull)
+    : null;
+
+  const matlStation = asObj(detail.matlStationInfo);
+  const matlSlotInfos = Array.isArray(matlStation?.slotInfos) ? matlStation!.slotInfos : null;
+  const currentSlot1Based =
+    numOrNull(matlStation?.currentSlot) ?? numOrNull(matlStation?.currentLoadSlot);
+
   const rawTools =
     (Array.isArray(detail.toolheads) ? detail.toolheads : null) ??
     (Array.isArray(detail.extruders) ? detail.extruders : null) ??
@@ -155,8 +182,89 @@ function extractToolheadSlots(
       ? (asObj(detail.materialStation)!.slots as unknown[])
       : null);
 
+  const explicitToolIdx =
+    numOrNull(detail.currentTool) ?? numOrNull(detail.activeTool) ?? numOrNull(detail.extruderIdx);
+  const heatingToolIdx = nozzleTargetTemps ? nozzleTargetTemps.findIndex((t) => t !== null && t > 0) : -1;
   const activeToolIdx =
-    numOrNull(detail.currentTool) ?? numOrNull(detail.activeTool) ?? numOrNull(detail.extruderIdx) ?? 0;
+    currentSlot1Based !== null && currentSlot1Based > 0
+      ? currentSlot1Based - 1
+      : explicitToolIdx !== null
+        ? explicitToolIdx
+        : Math.max(heatingToolIdx, 0);
+
+  const arrayNozzleActual =
+    nozzleTemps && nozzleTemps.length > 0
+      ? (nozzleTemps[activeToolIdx] ?? nozzleTemps.find((v) => v !== null) ?? null)
+      : null;
+  const arrayNozzleTarget =
+    nozzleTargetTemps && nozzleTargetTemps.length > 0
+      ? (nozzleTargetTemps[activeToolIdx] ?? nozzleTargetTemps.find((v) => v !== null) ?? null)
+      : null;
+
+  // Creator 5 / Creator 5 Pro: `matlStationInfo.slotInfos` + `nozzleTemps[]` / `nozzleTargetTemps[]`
+  if (matlSlotInfos && matlSlotInfos.length > 0) {
+    const bySlotId = new Map<number, Record<string, unknown>>();
+    for (let i = 0; i < matlSlotInfos.length; i++) {
+      const obj = asObj(matlSlotInfos[i]);
+      if (!obj) continue;
+      const slotId = numOrNull(obj.slotId ?? obj.slot) ?? i + 1;
+      bySlotId.set(slotId, obj);
+    }
+
+    const total = Math.max(extruderCount, numOrNull(matlStation?.slotCnt) ?? 0, matlSlotInfos.length);
+    const slots: NonNullable<UnifiedPrinterState['filamentSlots']> = [];
+
+    for (let i = 0; i < total; i++) {
+      const slotNum = i + 1;
+      const item = bySlotId.get(slotNum) ?? asObj(matlSlotInfos[i]);
+      const prev = previousSlots?.[i];
+      if (!item) {
+        slots.push(
+          prev ?? {
+            slot: slotNum,
+            label: `T${slotNum}`,
+            boxId: 1,
+            material: 'Empty',
+            colorHex: '#475569',
+            status: 'empty',
+          },
+        );
+        continue;
+      }
+
+      const hasFilament = typeof item.hasFilament === 'boolean' ? item.hasFilament : undefined;
+      const rawMat = strOrNull(item.materialName ?? item.material ?? item.filamentType);
+      const isEmpty =
+        hasFilament === false ||
+        (rawMat !== null && /^(empty|none)$/i.test(rawMat)) ||
+        (rawMat === null && hasFilament !== true);
+      const mat = isEmpty ? 'Empty' : (rawMat ?? prev?.material ?? 'PLA');
+      const colorHex = normalizeColorHex(
+        item.materialColor ?? item.color ?? item.colorHex,
+        prev?.colorHex ?? DEFAULT_TOOL_COLORS[i % DEFAULT_TOOL_COLORS.length],
+      );
+      const isActive =
+        currentSlot1Based !== null && currentSlot1Based > 0
+          ? slotNum === currentSlot1Based
+          : i === activeToolIdx && !isEmpty && Boolean(arrayNozzleTarget && arrayNozzleTarget > 0);
+
+      slots.push({
+        slot: slotNum,
+        label: `T${slotNum}`,
+        boxId: 1,
+        material: mat,
+        colorHex: isEmpty ? '#475569' : colorHex,
+        status: isEmpty ? 'empty' : isActive ? 'active' : 'loaded',
+      });
+    }
+
+    return {
+      slots: slots.slice(0, extruderCount),
+      activeNozzleActual: arrayNozzleActual,
+      activeNozzleTarget: arrayNozzleTarget,
+      fromTelemetry: true,
+    };
+  }
 
   if (rawTools && rawTools.length > 0) {
     let activeActual: number | null = null;
@@ -181,8 +289,9 @@ function extractToolheadSlots(
         continue;
       }
 
-      const tempActual = numOrNull(item.temp ?? item.actualTemp ?? item.nozzleTemp);
-      const tempTarget = numOrNull(item.targetTemp ?? item.setTemp ?? item.nozzleTargetTemp);
+      const tempActual = numOrNull(item.temp ?? item.actualTemp ?? item.nozzleTemp) ?? nozzleTemps?.[i] ?? null;
+      const tempTarget =
+        numOrNull(item.targetTemp ?? item.setTemp ?? item.nozzleTargetTemp) ?? nozzleTargetTemps?.[i] ?? null;
       const isActive =
         Boolean(item.active) || i === activeToolIdx || numOrNull(item.toolId ?? item.index) === activeToolIdx;
 
@@ -209,13 +318,13 @@ function extractToolheadSlots(
 
     return {
       slots: slots.slice(0, extruderCount),
-      activeNozzleActual: activeActual,
-      activeNozzleTarget: activeTarget,
+      activeNozzleActual: activeActual ?? arrayNozzleActual,
+      activeNozzleTarget: activeTarget ?? arrayNozzleTarget,
       fromTelemetry: true,
     };
   }
 
-  // Fallback when `/detail` reports scalar rightTemp / leftTemp without toolhead array
+  // Fallback when `/detail` reports scalar rightTemp / nozzleTemps[] without toolhead array
   const slots: NonNullable<UnifiedPrinterState['filamentSlots']> = Array.from(
     { length: extruderCount },
     (_, i) => {
@@ -242,8 +351,8 @@ function extractToolheadSlots(
 
   return {
     slots,
-    activeNozzleActual: null,
-    activeNozzleTarget: null,
+    activeNozzleActual: arrayNozzleActual,
+    activeNozzleTarget: arrayNozzleTarget,
     fromTelemetry: false,
   };
 }
@@ -267,14 +376,14 @@ export function parseFlashForgeDetailToPatch(
   const toolExtraction = extractToolheadSlots(detail, modelDef.extruderCount, currentState.filamentSlots);
 
   const scalarNozzleActual =
-    numOrNull(detail.rightTemp ?? detail.nozzleTemp ?? detail.extruderTemp ?? detail.leftTemp) ??
     toolExtraction.activeNozzleActual ??
+    numOrNull(detail.rightTemp ?? detail.nozzleTemp ?? detail.extruderTemp ?? detail.leftTemp) ??
     currentState.temperatures.nozzle.actual;
   const scalarNozzleTarget =
+    toolExtraction.activeNozzleTarget ??
     numOrNull(
       detail.rightTargetTemp ?? detail.nozzleTargetTemp ?? detail.targetNozzleTemp ?? detail.leftTargetTemp,
     ) ??
-    toolExtraction.activeNozzleTarget ??
     currentState.temperatures.nozzle.target;
 
   const bedActual =
@@ -284,13 +393,18 @@ export function parseFlashForgeDetailToPatch(
     numOrNull(detail.platTargetTemp ?? detail.bedTargetTemp ?? detail.targetBedTemp) ??
     currentState.temperatures.bed.target;
 
+  // Base Creator 5 has no chamber sensor and reports sentinel `-108`; ignore values <= -50
+  const rawChamberActual = numOrNull(detail.chamberTemp ?? detail.cabinetTemp);
+  const validChamberActual =
+    rawChamberActual !== null && rawChamberActual > -50 ? rawChamberActual : null;
+  const rawChamberTarget = numOrNull(detail.chamberTargetTemp ?? detail.targetChamberTemp);
+  const validChamberTarget = rawChamberTarget !== null && rawChamberTarget >= 0 ? rawChamberTarget : null;
+
   const chamberActual = modelDef.capabilities.chamberSensor
-    ? (numOrNull(detail.chamberTemp ?? detail.cabinetTemp) ?? currentState.temperatures.chamber.actual)
+    ? (validChamberActual ?? currentState.temperatures.chamber.actual)
     : null;
   const chamberTarget = modelDef.capabilities.chamberSensor
-    ? (numOrNull(detail.chamberTargetTemp ?? detail.targetChamberTemp) ??
-      currentState.temperatures.chamber.target ??
-      null)
+    ? (validChamberTarget ?? currentState.temperatures.chamber.target ?? null)
     : null;
 
   const printFile = strOrNull(detail.printFileName ?? detail.fileName ?? detail.gcodeFileName);
@@ -420,15 +534,24 @@ export function buildFlashForgeControlBody(
 ): {
   serialNumber: string;
   checkCode: string;
-  cmd: string;
-  args: Record<string, unknown>;
+  payload: {
+    cmd: string;
+    args: Record<string, unknown>;
+  };
 } {
   return {
     serialNumber,
     checkCode,
-    cmd,
-    args,
+    payload: {
+      cmd,
+      args,
+    },
   };
+}
+
+export interface FlashForgeUploadMaterialSlot {
+  material?: string;
+  colorHex?: string;
 }
 
 export function buildFlashForgeUploadHeaders(opts: {
@@ -439,7 +562,9 @@ export function buildFlashForgeUploadHeaders(opts: {
   printNow: boolean;
   levelingBeforePrint: boolean;
   flowCalibration?: boolean;
+  timeLapseVideo?: boolean;
   amsMapping?: number[];
+  slotDetails?: FlashForgeUploadMaterialSlot[];
 }): Record<string, string> {
   const headers: Record<string, string> = {
     serialNumber: opts.serialNumber,
@@ -449,15 +574,25 @@ export function buildFlashForgeUploadHeaders(opts: {
     printNow: opts.printNow ? 'true' : 'false',
     levelingBeforePrint: opts.levelingBeforePrint ? 'true' : 'false',
     flowCalibration: opts.flowCalibration ? 'true' : 'false',
+    timeLapseVideo: opts.timeLapseVideo ? 'true' : 'false',
     useMatlStation: opts.amsMapping && opts.amsMapping.length > 0 ? 'true' : 'false',
   };
-  if (opts.amsMapping && opts.amsMapping.length > 0) {
-    headers.materialMappings = JSON.stringify(
-      opts.amsMapping.map((slot, toolId) => ({
+  // Per Creator 5 spec, materialMappings header is Base64-encoded JSON and must only be sent when printNow is true
+  if (opts.printNow && opts.amsMapping && opts.amsMapping.length > 0) {
+    const mappings = opts.amsMapping.map((slot, toolId) => {
+      const slotId = slot >= 1 ? slot : slot + 1;
+      const slotMeta = opts.slotDetails?.[slotId - 1];
+      const mat = slotMeta?.material && slotMeta.material !== 'Empty' ? slotMeta.material : 'PLA';
+      const color = slotMeta?.colorHex || '#FFFFFF';
+      return {
         toolId,
-        slotId: Math.max(0, slot),
-      })),
-    );
+        slotId: Math.max(1, slotId),
+        materialName: mat,
+        toolMaterialColor: color,
+        slotMaterialColor: color,
+      };
+    });
+    headers.materialMappings = Buffer.from(JSON.stringify(mappings), 'utf8').toString('base64');
   }
   return headers;
 }

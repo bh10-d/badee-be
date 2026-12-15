@@ -368,7 +368,7 @@ export class ExperimentPackageExporterService {
       createdAt: nowIso,
       exportedByHost: os.hostname(),
       pinnedVersions: {
-        engineVersion: req.engineVersion ?? 'OrcaSlicer 2.3.0',
+        engineVersion: req.engineVersion ?? 'OrcaSlicer 2.5.3',
         analyzerVersion: CANONICAL_MEASUREMENT_ANALYZER_VERSION,
         optimizerVersion: req.optimizerVersion ?? '2.2.0-adaptive',
         knowledgeSnapshotVersion: knowledgeSnapshot.snapshotVersion,
@@ -561,7 +561,7 @@ export class ExperimentPackageExporterService {
       exportedAt: nowIso,
       exportedByHost: os.hostname(),
       pinnedVersions: {
-        engineVersion: req.engineVersion ?? 'OrcaSlicer 2.3.0',
+        engineVersion: req.engineVersion ?? 'OrcaSlicer 2.5.3',
         analyzerVersion: CANONICAL_MEASUREMENT_ANALYZER_VERSION,
         optimizerVersion: req.optimizerVersion ?? '2.2.0-adaptive',
         knowledgeSnapshotVersion: knowledgeSnapshot.snapshotVersion,

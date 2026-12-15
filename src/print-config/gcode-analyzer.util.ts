@@ -296,6 +296,10 @@ const TRACKED_CONFIG_KEYS = new Set([
   'interface_shells',
   'enable_z_layer_anti_aliasing',
   'zaa_slice_plane_offset',
+  'zaa_enabled',
+  'zaa_min_z',
+  'zaa_minimize_perimeter_height',
+  'zaa_dont_alternate_fill_direction',
   'brim_type',
   'brim_width',
   'brim_object_gap',
@@ -725,7 +729,8 @@ export function parseGcodeForAnalysis(gcodeText: string, maxSegments = 800_000):
 
     const dE = hasE ? ne - e : 0;
     const movedXY = nx !== x || ny !== y;
-    const extruding = hasE && dE > 1e-6 && movedXY;
+    const movedXYZ = movedXY || nz !== z;
+    const extruding = hasE && dE > 1e-6 && movedXYZ;
 
     if (extruding) {
       if (!seenLayerChangeMarker && nz > lastLayerZ + 0.01) {
@@ -735,7 +740,7 @@ export function parseGcodeForAnalysis(gcodeText: string, maxSegments = 800_000):
         lastLayerZ = nz;
       }
 
-      let dist = Math.hypot(nx - x, ny - y);
+      let dist = Math.hypot(nx - x, ny - y, nz - z);
       if (isArc) {
         const radius = Math.hypot(iOff, jOff);
         if (radius > 1e-6) {
@@ -745,7 +750,7 @@ export function parseGcodeForAnalysis(gcodeText: string, maxSegments = 800_000):
           const a1 = Math.atan2(ny - cy, nx - cx);
           let da = raw.startsWith('G2') ? a0 - a1 : a1 - a0;
           if (da <= 1e-6) da += Math.PI * 2;
-          dist = radius * da;
+          dist = Math.hypot(radius * da, nz - z);
         }
       }
       const dtSec = dist / Math.max(5, feedMmS);
@@ -774,7 +779,7 @@ export function parseGcodeForAnalysis(gcodeText: string, maxSegments = 800_000):
         sampleStride === 1 || currentBucket.length === 0 || seenExtrudeIndex % sampleStride === 0;
       seenExtrudeIndex++;
       if (keepSeg && totalSegments < safeMaxSegments * 1.25) {
-        currentBucket.push(x, y, nz, nx, ny, nz);
+        currentBucket.push(x, y, z, nx, ny, nz);
         currentRoles.push(currentRoleId);
         currentSpeeds.push(feedMmS);
         totalSegments++;
@@ -802,7 +807,7 @@ export function parseGcodeForAnalysis(gcodeText: string, maxSegments = 800_000):
       if (ny < minY) minY = ny;
       if (y > maxY) maxY = y;
       if (ny > maxY) maxY = ny;
-      if (nz > maxZ) maxZ = nz;
+      maxZ = Math.max(maxZ, z, nz);
 
       if (currentRoleId <= 9) {
         if (x < objMinX) objMinX = x;
@@ -813,10 +818,10 @@ export function parseGcodeForAnalysis(gcodeText: string, maxSegments = 800_000):
         if (ny < objMinY) objMinY = ny;
         if (y > objMaxY) objMaxY = y;
         if (ny > objMaxY) objMaxY = ny;
-        if (nz > objMaxZ) objMaxZ = nz;
+        objMaxZ = Math.max(objMaxZ, z, nz);
       }
-    } else if (movedXY && lastLayerZ >= 0) {
-      const dist = Math.hypot(nx - x, ny - y);
+    } else if (movedXYZ && lastLayerZ >= 0) {
+      const dist = Math.hypot(nx - x, ny - y, nz - z);
       const dtTravel = dist / Math.max(20, feedMmS);
       travelSec += dtTravel;
       if (currentLayerHasObj || currentLayerHasSup) {

@@ -118,8 +118,13 @@ export class ExperimentArtifactStorageService {
     return total;
   }
 
-  private storeBytes(kind: ExperimentArtifactKind, rawBuf: Buffer, compress: boolean): StoredArtifactReceipt {
-    const sha256 = createHash('sha256').update(rawBuf).digest('hex');
+  private storeBytes(
+    kind: ExperimentArtifactKind,
+    rawBuf: Buffer,
+    compress: boolean,
+    precomputedSha256?: string,
+  ): StoredArtifactReceipt {
+    const sha256 = precomputedSha256 || createHash('sha256').update(rawBuf).digest('hex');
     const { dir, ext } = this.subdirFor(kind);
     const shard = sha256.slice(0, 2);
     const targetDir = path.join(this.rootDir, dir, shard);
@@ -141,7 +146,8 @@ export class ExperimentArtifactStorageService {
       };
     }
 
-    const payload = compress ? gzipSync(rawBuf, { level: 6 }) : rawBuf;
+    // Fast gzip level 1 cuts synchronous compression CPU by ~3-5x on large G-code while preserving ~90% of ratio
+    const payload = compress ? gzipSync(rawBuf, { level: 1 }) : rawBuf;
     const currentUsage = this.computeCurrentUsageBytes();
     if (currentUsage + payload.length > this.maxTotalBytes) {
       throw new Error(
@@ -169,10 +175,10 @@ export class ExperimentArtifactStorageService {
     };
   }
 
-  storeGcode(gcodeTextOrBuffer: string | Buffer): StoredArtifactReceipt {
+  storeGcode(gcodeTextOrBuffer: string | Buffer, precomputedSha256?: string): StoredArtifactReceipt {
     const buf =
       typeof gcodeTextOrBuffer === 'string' ? Buffer.from(gcodeTextOrBuffer, 'utf8') : gcodeTextOrBuffer;
-    return this.storeBytes('gcode_gz', buf, true);
+    return this.storeBytes('gcode_gz', buf, true, precomputedSha256);
   }
 
   readGcode(relativePath: string, expectedSha256?: string): string {
@@ -190,8 +196,8 @@ export class ExperimentArtifactStorageService {
     return raw.toString('utf8');
   }
 
-  storeStl(stlBuffer: Buffer): StoredArtifactReceipt {
-    return this.storeBytes('stl', stlBuffer, false);
+  storeStl(stlBuffer: Buffer, precomputedSha256?: string): StoredArtifactReceipt {
+    return this.storeBytes('stl', stlBuffer, false, precomputedSha256);
   }
 
   storeMeasurementReport(report: unknown): StoredArtifactReceipt {

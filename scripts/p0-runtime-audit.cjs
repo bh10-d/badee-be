@@ -1,0 +1,34 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const zlib = require('node:zlib');
+const { DatabaseSync } = require('node:sqlite');
+const { readPortableZipFile } = require('../dist/slicing-intelligence/offline-lab/portable-zip.util.js');
+const root = path.resolve(__dirname, '../..');
+const out = path.join(root, 'backend/storage/p0-runtime-audit');
+fs.mkdirSync(out, { recursive: true });
+const zipPath = path.join(root, 'offline-lab/results/experiment-results-minimal-2026-12-13T08-40-02.zip');
+const entries = readPortableZipFile(zipPath);
+const map = new Map(entries.map(e => [e.name, e.data]));
+const json = name => map.has(name) ? JSON.parse(map.get(name).toString()) : null;
+const rows = zlib.gunzipSync(map.get('experiments.jsonl.gz')).toString().trim().split(/\r?\n/).map(JSON.parse);
+const count = (array, key) => array.reduce((acc, item) => { const k = String(key(item)); acc[k] = (acc[k] || 0) + 1; return acc; }, {});
+const summary = { zipSha256: crypto.createHash('sha256').update(fs.readFileSync(zipPath)).digest('hex'), names: entries.slice(0, 20).map(e => e.name), manifest: json('manifest.json'), records: rows.length, byBatch: count(rows, r => r.batchId), byEngine: count(rows, r => r.engineVersion), byOptimizer: count(rows, r => r.optimizerVersion), byStatus: count(rows, r => r.lifecycleStatus), sampleKeys: Object.keys(rows[0]), models: json('models.json'), checksums: json('checksums.json') };
+const workspace = 'D:/offline-lab-data/workspace';
+const dbRows = [], cells = [], batches = [], candidates = [];
+for (const dir of fs.readdirSync(path.join(workspace, 'contexts'))) {
+  const dbPath = path.join(workspace, 'contexts', dir, 'lab-state.sqlite');
+  if (!fs.existsSync(dbPath)) continue;
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  db.exec('BEGIN');
+  for (const row of db.prepare('SELECT * FROM experiment_records').all()) dbRows.push({ context: dir, ...row, record: JSON.parse(row.record_json), record_json: undefined });
+  for (const row of db.prepare('SELECT * FROM model_state').all()) cells.push({ context: dir, ...row, spec_json: undefined });
+  for (const row of db.prepare('SELECT batch_id,status,manifest_json FROM batch_state').all()) batches.push({ context: dir, ...row, manifest: JSON.parse(row.manifest_json), manifest_json: undefined });
+  for (const row of db.prepare('SELECT * FROM candidate_state').all()) candidates.push({ context: dir, ...row });
+  db.exec('ROLLBACK'); db.close();
+}
+const zipIds = new Set(rows.map(r => r.experimentId));
+summary.sqlite = { records: dbRows.length, absentFromZip: dbRows.filter(r => !zipIds.has(r.experiment_id)).map(r=>({id:r.experiment_id,batch:r.batch_id,context:r.context})), byBatch: count(dbRows, r => r.batch_id), candidateCount: candidates.length, committedCandidates: candidates.filter(r=>r.committed).length, candidatesWithoutOwnRecord: candidates.filter(c => c.committed && !dbRows.some(r => r.context===c.context && r.candidate_id===c.candidate_id)).map(c=>({ ...c, matchingRecord: dbRows.find(r=>r.context===c.context && r.reproducibility_key===c.reproducibility_key)?.experiment_id })) };
+for (const [name, data] of Object.entries({ summary, rows, cells, batches, candidates })) fs.writeFileSync(path.join(out, `${name}.json`), JSON.stringify(data, null, 2));
+for (const name of ['sessions.json', 'active-plan-snapshot.json', 'perf-benchmark-report.json', 'hardware-scaling-profile.json']) fs.copyFileSync(path.join(workspace,name), path.join(out,name));
+console.log(JSON.stringify({records:summary.records,byBatch:summary.byBatch,byEngine:summary.byEngine,byOptimizer:summary.byOptimizer,sqlite:summary.sqlite,names:summary.names,sampleKeys:summary.sampleKeys},null,2));

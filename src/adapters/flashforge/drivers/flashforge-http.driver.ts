@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import { EventEmitter } from 'events';
 import type {
   DriverEvent,
@@ -48,6 +48,8 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
   private stopped = false;
   private consecutiveFailures = 0;
   private lastFaultCode = '';
+  private lastRejectedReason = '';
+  private loggedFirstDetail = false;
   private snDiscoveryInFlight: Promise<string | null> | null = null;
   private lastSnDiscoveryAt = 0;
   private state: UnifiedPrinterState;
@@ -137,6 +139,7 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
       if (!this.serialNumber) {
         await this.discoverSerialNumber(true);
       }
+      await this.verifyCheckCode();
       await this.probeProduct();
     })().finally(() => {
       if (!this.stopped) {
@@ -210,6 +213,24 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
     return this.snDiscoveryInFlight;
   }
 
+  private async verifyCheckCode(): Promise<void> {
+    if (!this.checkCode || !this.serialNumber) return;
+    try {
+      const json = await this.postJson('/checkCode', {
+        serialNumber: this.serialNumber,
+        checkCode: this.checkCode,
+      });
+      const parsed = extractFlashForgeDetailPayload(json);
+      if (!parsed.ok) {
+        this.logger.warn(
+          `FlashForge /checkCode returned code=${parsed.errorCode ?? 'err'} for ${this.ip}: ${parsed.errorMessage}`,
+        );
+      }
+    } catch {
+      /* /checkCode is best-effort pre-auth handshake */
+    }
+  }
+
   private async probeProduct(): Promise<void> {
     const bodies: Record<string, unknown>[] = [
       {
@@ -273,14 +294,29 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
 
       if (!extracted.ok || !extracted.detail) {
         if (extracted.authRejected) {
+          this.consecutiveFailures = 0;
+          const statusText = extracted.lanModeDisabled
+            ? 'LAN Mode Off'
+            : extracted.snMismatch
+              ? 'SN Mismatch'
+              : 'CheckCode Rejected';
+          const reasonKey = `${statusText}:${extracted.errorMessage ?? ''}`;
+          const message = extracted.lanModeDisabled
+            ? `FlashForge LAN Mode is disabled on ${this.ip} (${extracted.errorMessage || 'Lan mode error'}). Enable Settings → Network → LAN Mode on the printer screen.`
+            : extracted.errorMessage || 'FlashForge CheckCode/Serial rejected';
+
           this.state.connectionState = 'rejected';
           this.state.workState = 'error';
-          this.state.statusText = extracted.snMismatch ? 'SN Mismatch' : 'CheckCode Rejected';
-          this.emitEvent({
-            level: 'error',
-            type: 'auth_rejected',
-            message: extracted.errorMessage || 'FlashForge CheckCode/Serial rejected',
-          });
+          this.state.statusText = statusText;
+          if (this.lastRejectedReason !== reasonKey) {
+            this.lastRejectedReason = reasonKey;
+            this.logger.warn(message);
+            this.emitEvent({
+              level: 'error',
+              type: extracted.lanModeDisabled ? 'lan_mode_disabled' : 'auth_rejected',
+              message,
+            });
+          }
           this.emitState();
           nextDelay = POLL_OFFLINE_MS;
           return;
@@ -290,6 +326,7 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
 
       const wasConnected = this.state.connectionState === 'connected';
       this.consecutiveFailures = 0;
+      this.lastRejectedReason = '';
 
       const rootSn = extractFlashForgeSerialFromJson(json);
       if (rootSn) {
@@ -306,6 +343,13 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
 
       if (discoveredSn && discoveredSn !== this.serialNumber) {
         this.applyDiscoveredSn(discoveredSn, 'http-detail');
+      }
+
+      if (!this.loggedFirstDetail) {
+        this.loggedFirstDetail = true;
+        this.logger.log(
+          `Telemetry OK from ${this.ip} (status="${nextState.statusText}", nozzle=${nextState.temperatures.nozzle.actual}/${nextState.temperatures.nozzle.target}°C, bed=${nextState.temperatures.bed.actual}/${nextState.temperatures.bed.target}°C, chamber=${nextState.temperatures.chamber.actual ?? 'n/a'}°C, rackSource=${nextState.filamentRack?.source ?? 'none'})`,
+        );
       }
 
       this.state = nextState;
@@ -339,6 +383,10 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
     } catch (err) {
       this.consecutiveFailures++;
       nextDelay = POLL_OFFLINE_MS;
+      const errMsg = (err as Error).message;
+      if (this.consecutiveFailures === 1) {
+        this.logger.warn(`Poll error on ${this.ip}:${this.def.defaultApiPort}: ${errMsg}`);
+      }
       if (this.consecutiveFailures === OFFLINE_THRESHOLD) {
         this.state.connectionState = 'disconnected';
         this.state.workState = 'offline';
@@ -347,7 +395,7 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
         this.emitEvent({
           level: 'warn',
           type: 'offline',
-          message: `FlashForge ${this.ip}:${this.def.defaultApiPort} unreachable: ${(err as Error).message}`,
+          message: `FlashForge ${this.ip}:${this.def.defaultApiPort} unreachable: ${errMsg}`,
         });
       }
     } finally {
@@ -460,11 +508,10 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
     });
   }
 
-  async home(axes = 'all'): Promise<void> {
-    await this.sendControl('printerCtl_cmd', {
-      action: 'home',
-      axes: String(axes || 'all').toLowerCase(),
-    });
+  async home(_axes = 'all'): Promise<void> {
+    throw new BadRequestException(
+      'FlashForge Creator 5 HTTP API (:8898) does not support remote homing; use the printer touchscreen.',
+    );
   }
 
   async setLight(on: boolean): Promise<void> {
@@ -475,49 +522,76 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
 
   async setTemperature(target: { nozzle?: number; bed?: number; chamber?: number }): Promise<void> {
     const limits = this.def.specs.thermalLimits;
-    const args: Record<string, unknown> = {};
-    if (target.nozzle !== undefined) {
-      const t = Math.max(0, Math.min(limits.maxNozzleTemp, Math.round(target.nozzle)));
-      args.rightTemp = t;
-      args.nozzleTemp = t;
-    }
-    if (target.bed !== undefined) {
-      const t = Math.max(0, Math.min(limits.maxBedTemp, Math.round(target.bed)));
-      args.platTemp = t;
-      args.bedTemp = t;
-    }
-    if (target.chamber !== undefined && this.def.capabilities.chamberSensor) {
-      const t = Math.max(0, Math.min(limits.maxChamberTemp, Math.round(target.chamber)));
-      args.chamberTemp = t;
-    }
-    if (Object.keys(args).length === 0) return;
+    const activeIdx = Math.max(
+      0,
+      this.state.filamentSlots?.findIndex((s) => s.status === 'active') ?? 0,
+    );
+    const nozzles = [-200, -200, -200, -200];
+    let hasChange = false;
 
-    await this.sendControl('tempControl_cmd', args);
-    if (typeof args.nozzleTemp === 'number') this.state.temperatures.nozzle.target = args.nozzleTemp;
-    if (typeof args.bedTemp === 'number') this.state.temperatures.bed.target = args.bedTemp;
-    if (typeof args.chamberTemp === 'number') this.state.temperatures.chamber.target = args.chamberTemp;
+    let nozzleTarget: number | undefined;
+    if (target.nozzle !== undefined) {
+      nozzleTarget = Math.max(0, Math.min(limits.maxNozzleTemp, Math.round(target.nozzle)));
+      if (nozzleTarget === 0) {
+        nozzles.fill(0);
+      } else {
+        nozzles[activeIdx] = nozzleTarget;
+      }
+      hasChange = true;
+    }
+
+    let bedTarget: number | undefined;
+    let platformArg = -200;
+    if (target.bed !== undefined) {
+      bedTarget = Math.max(0, Math.min(limits.maxBedTemp, Math.round(target.bed)));
+      platformArg = bedTarget;
+      hasChange = true;
+    }
+
+    let chamberTarget: number | undefined;
+    let chamberArg = -200;
+    if (target.chamber !== undefined && this.def.capabilities.chamberSensor) {
+      chamberTarget = Math.max(0, Math.min(limits.maxChamberTemp, Math.round(target.chamber)));
+      chamberArg = chamberTarget;
+      hasChange = true;
+    }
+
+    if (!hasChange) return;
+
+    await this.sendControl('temperatureCtl_cmd', {
+      nozzles,
+      platform: platformArg,
+      chamber: chamberArg,
+    });
+    if (nozzleTarget !== undefined) this.state.temperatures.nozzle.target = nozzleTarget;
+    if (bedTarget !== undefined) this.state.temperatures.bed.target = bedTarget;
+    if (chamberTarget !== undefined) this.state.temperatures.chamber.target = chamberTarget;
     this.emitState();
   }
 
   async setFan(fan: 'model' | 'aux' | 'case', speedPercent: number): Promise<void> {
     const pct = Math.max(0, Math.min(100, Math.round(speedPercent)));
+    const scaled255 = Math.round((pct / 100) * 255);
     if (fan === 'case') {
-      await this.sendControl('circulationCtl_cmd', {
+      await this.sendControl('circulateCtl_cmd', {
         internal: pct > 0 ? 'open' : 'close',
         external: pct > 0 ? 'open' : 'close',
-        speed: pct,
       });
       this.state.fans.case = pct;
     } else if (fan === 'aux') {
       await this.sendControl('printerCtl_cmd', {
-        coolingFanSpeed: this.state.fans.model ?? 100,
-        chamberFanSpeed: pct,
+        speed: -200,
+        zAxisCompensation: -200,
+        coolingFan: -200,
+        chamberFan: scaled255,
       });
       this.state.fans.aux = pct;
     } else {
       await this.sendControl('printerCtl_cmd', {
-        coolingFanSpeed: pct,
-        chamberFanSpeed: this.state.fans.aux ?? 0,
+        speed: -200,
+        zAxisCompensation: -200,
+        coolingFan: scaled255,
+        chamberFan: -200,
       });
       this.state.fans.model = pct;
     }
@@ -526,25 +600,37 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
 
   async setSpeedMode(mode: 50 | 100 | 130 | 160): Promise<void> {
     await this.sendControl('printerCtl_cmd', {
-      printSpeed: mode,
-      speedMode: mode,
+      speed: mode,
+      coolingFan: -200,
+      chamberFan: -200,
+      zAxisCompensation: -200,
     });
   }
 
   async setFilamentSlot(slot: number, material: string, colorHex: string): Promise<void> {
     const idx = Math.max(1, Math.min(this.def.extruderCount, Math.round(slot)));
+    const mat = material.trim().toUpperCase();
+    const rgb = colorHex.trim().toUpperCase();
     const slots = [...(this.state.filamentSlots ?? [])];
     const i = idx - 1;
     slots[i] = {
       slot: idx,
       label: `T${idx}`,
       boxId: 1,
-      material: material.trim().toUpperCase(),
-      colorHex,
+      material: mat,
+      colorHex: rgb,
       status: slots[i]?.status === 'active' ? 'active' : 'loaded',
     };
     this.state.filamentSlots = slots;
     this.emitState();
+
+    if (this.state.connectionState === 'connected' && this.checkCode && this.serialNumber) {
+      try {
+        await this.sendControl('msConfig_cmd', { slot: idx, mt: mat, rgb });
+      } catch (err) {
+        this.logger.warn(`msConfig_cmd failed for slot ${idx}: ${(err as Error).message}`);
+      }
+    }
   }
 
   async listFiles(): Promise<
@@ -589,6 +675,8 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
           checkCode: this.checkCode,
           fileName: filename,
           levelingBeforePrint: autoLevel,
+          flowCalibration: false,
+          timeLapseVideo: false,
         },
         10_000,
       );
@@ -629,12 +717,14 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
         printNow: startNow,
         levelingBeforePrint: autoLevel,
         flowCalibration: Boolean(opts.flowCali),
+        timeLapseVideo: false,
         amsMapping,
+        slotDetails: this.state.filamentSlots,
       });
 
       const form = new FormData();
       form.append(
-        'file',
+        'gcodeFile',
         new Blob([new Uint8Array(opts.content)], { type: 'application/octet-stream' }),
         safeName,
       );

@@ -62,6 +62,10 @@ function printHelp(): void {
 Portable Offline Virtual Slicing Lab CLI (v11.0.0)
 
 Offline Runner Commands (ZERO network / ZERO PostgreSQL / ZERO LLM):
+  vpqe-benchmark --out <empty-dir> (experimental: 9 real slices, planar/ZAA/fine-layer upper-envelope comparison)
+  vpqe-analyze   --stl <file> --gcode <file> --translation <x,y,z> --out <report.json> [--resolution 0.2] [--tolerance 0.1]
+  vpqe-surface   --stl <file> --gcode <file> --translation <x,y,z> --out <report.json> [--resolution 0.5] [--search 0.5] [--tolerance 0.1]
+  vpqe-surface-benchmark --evidence <existing-vpqe-benchmark-dir> --out <empty-dir>
   scan            --config <lab-config.json> --workspace <dir> [--json]   (dry-run: auto-discover models/, catalog & plan)
   run             --config <lab-config.json> --workspace <dir> [--concurrency N] [--stop-after N]
   import-package  --package <pkg.zip> --workspace <dir> [--retention MINIMAL|SELECTIVE|FULL] [--max-candidates N]
@@ -107,6 +111,63 @@ async function main(): Promise<void> {
   const { command, flags } = parseCliArgs(process.argv.slice(2));
   if (command === 'help' || command === '--help' || command === '-h') {
     printHelp();
+    return;
+  }
+
+  if (command === 'vpqe-benchmark') {
+    const out = strFlag(flags, 'out');
+    if (!out) throw new Error('vpqe-benchmark requires --out <empty-dir>');
+    const { runVpqeBenchmark } = await import('./vpqe-benchmark');
+    const report = await runVpqeBenchmark(out);
+    writeLine(JSON.stringify({ status: report.status, report: path.resolve(out, 'vpqe-benchmark.json') }));
+    if (report.status !== 'complete_for_scope') process.exitCode = 2;
+    return;
+  }
+  if (command === 'vpqe-surface-benchmark') {
+    const evidence = strFlag(flags, 'evidence'),
+      out = strFlag(flags, 'out');
+    if (!evidence || !out) throw new Error('vpqe-surface-benchmark requires --evidence and --out');
+    const { runSurfaceEvidenceBenchmark } = await import('./vpqe-surface-benchmark');
+    const report = await runSurfaceEvidenceBenchmark(evidence, out);
+    writeLine(JSON.stringify({ status: report.status, report: path.resolve(out, 'surface-benchmark.json') }));
+    if (report.status !== 'complete_for_scope') process.exitCode = 2;
+    return;
+  }
+  if (command === 'vpqe-analyze' || command === 'vpqe-surface') {
+    const stl = strFlag(flags, 'stl'),
+      gcode = strFlag(flags, 'gcode'),
+      out = strFlag(flags, 'out');
+    const coordinates = strFlag(flags, 'translation').split(',');
+    const translation = coordinates.map(Number);
+    if (
+      !stl ||
+      !gcode ||
+      !out ||
+      coordinates.some((n) => !n.trim()) ||
+      translation.length !== 3 ||
+      translation.some((n) => !Number.isFinite(n))
+    )
+      throw new Error('vpqe-analyze requires --stl, --gcode, --out and explicit --translation x,y,z');
+    const { VirtualPrintQualityService } = await import('../quality/virtual-print-quality.service');
+    const common = {
+      translationMm: translation as [number, number, number],
+      toleranceMm: flags.tolerance === undefined ? 0.1 : Number(strFlag(flags, 'tolerance', 'NaN')),
+    };
+    const { FullSurfaceQualityService } = await import('../quality/full-surface-quality.service');
+    const report =
+      command === 'vpqe-surface'
+        ? await new FullSurfaceQualityService().analyzeFiles(stl, gcode, {
+            ...common,
+            spacingMm: flags.resolution === undefined ? 0.5 : Number(strFlag(flags, 'resolution', 'NaN')),
+            searchDistanceMm: flags.search === undefined ? 0.5 : Number(strFlag(flags, 'search', 'NaN')),
+          })
+        : await new VirtualPrintQualityService().analyzeFiles(stl, gcode, {
+            ...common,
+            resolutionMm: flags.resolution === undefined ? 0.2 : Number(strFlag(flags, 'resolution', 'NaN')),
+          });
+    fs.writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`, { flag: 'wx' });
+    writeLine(JSON.stringify({ status: report.status, report: path.resolve(out) }));
+    if (report.status !== 'complete_for_scope') process.exitCode = 2;
     return;
   }
 

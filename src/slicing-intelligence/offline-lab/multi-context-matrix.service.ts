@@ -1,3 +1,4 @@
+import { summarizeEvidenceIdentity } from './evidence-identity';
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import * as fs from 'fs';
@@ -999,6 +1000,7 @@ export class MultiContextMatrixService {
     const allExperiments: CompactExperimentRow[] = [];
     const modelsBySha = new Map<string, CompactModelResultSummary>();
     const modelCtxStatuses = new Map<string, Set<string>>();
+    const completedModelContexts = new Map<string, Set<string>>();
     const contextBatchStatuses: string[] = [];
     const configSnapshots = new Map<string, Buffer>();
     const knowAgg = new Map<
@@ -1070,6 +1072,11 @@ export class MultiContextMatrixService {
             const stSet = modelCtxStatuses.get(m.stlSha256) ?? new Set<string>();
             stSet.add(m.status);
             modelCtxStatuses.set(m.stlSha256, stSet);
+            if (m.status === 'completed') {
+              const completed = completedModelContexts.get(m.stlSha256) ?? new Set<string>();
+              completed.add(path.basename(ctxDir));
+              completedModelContexts.set(m.stlSha256, completed);
+            }
             const existing = modelsBySha.get(m.stlSha256);
             if (!existing) {
               modelsBySha.set(m.stlSha256, {
@@ -1113,7 +1120,24 @@ export class MultiContextMatrixService {
           const pf = JSON.parse(
             map.get('pareto-frontiers.json')!.toString('utf8'),
           ) as CompactParetoFrontierEntry[];
-          allPareto.push(...pf);
+          // Phase 11.5 P2: Enforce unambiguous context identity & frontier isolation per (modelHash, authoritativeContextId)
+          for (const entry of pf) {
+            if (!entry.authoritativeContextId) {
+              const ctxFromDir = path.basename(ctxDir).replace(/_/g, ':');
+              const parts = ctxFromDir.split(':');
+              entry.authoritativeContextId = ctxFromDir;
+              if (parts.length >= 4) {
+                entry.printerId = `${parts[0]}:${parts[1]}`;
+                const noz = Number(parts[2]);
+                entry.nozzleDiameterMm = Number.isFinite(noz) ? noz : null;
+                entry.materialFamily = parts[3];
+              }
+            }
+            if (!entry.frontierKey) {
+              entry.frontierKey = `${entry.modelHash}::${entry.authoritativeContextId}`;
+            }
+            allPareto.push(entry);
+          }
 
           const failsText = map.get('failures.jsonl')?.toString('utf8').trim() ?? '';
           if (failsText) {
@@ -1170,12 +1194,19 @@ export class MultiContextMatrixService {
 
     // Compute accurate per-model completion across all merged contexts (NEVER claim completed unless ALL contexts are completed!)
     let plannedContextCount = ctxDirs.length;
+    const plannedCellsByModel = new Map<string, Set<string>>();
     try {
       const planSnapPath = path.join(workspaceDir, 'active-plan-snapshot.json');
       if (fs.existsSync(planSnapPath)) {
         const snap = JSON.parse(fs.readFileSync(planSnapPath, 'utf8')) as {
           selectedContextIds?: string[];
+          plannedCells?: Array<{ modelHash: string; contextId: string }>;
         };
+        for (const cell of snap.plannedCells ?? []) {
+          const expected = plannedCellsByModel.get(cell.modelHash) ?? new Set<string>();
+          expected.add(cell.contextId.replace(/[^a-zA-Z0-9._-]/g, '_'));
+          plannedCellsByModel.set(cell.modelHash, expected);
+        }
         if (Array.isArray(snap.selectedContextIds) && snap.selectedContextIds.length > 0) {
           plannedContextCount = Math.max(plannedContextCount, snap.selectedContextIds.length);
         }
@@ -1186,8 +1217,9 @@ export class MultiContextMatrixService {
 
     const finalModels = [...modelsBySha.values()].map((m) => {
       const stSet = modelCtxStatuses.get(m.stlSha256) ?? new Set<string>([m.status]);
-      const allDone =
-        stSet.size > 0 && [...stSet].every((s) => s === 'completed') && ctxDirs.length >= plannedContextCount;
+      const expected = plannedCellsByModel.get(m.stlSha256);
+      const completed = completedModelContexts.get(m.stlSha256) ?? new Set<string>();
+      const allDone = Boolean(expected?.size && [...expected].every(ctx => completed.has(ctx)));
       const anyProgress =
         m.totalCandidatesExecuted > 0 ||
         stSet.has('completed') ||
@@ -1196,6 +1228,9 @@ export class MultiContextMatrixService {
       return {
         ...m,
         status: allDone ? 'completed' : anyProgress ? 'paused' : 'pending',
+        completionVerified: Boolean(expected?.size),
+        expectedContextCount: expected?.size ?? null,
+        terminalContextCount: completed.size,
       };
     });
 
@@ -1279,7 +1314,7 @@ export class MultiContextMatrixService {
         evaluationReport: row.evaluationReport,
       });
       if (comp.complete) effectiveCompleteCount++;
-      if (comp.ragEligible) ragEligibleCount++;
+      if (row.ragEligible === true) ragEligibleCount++;
     }
 
     const allContextsCompleted =
@@ -1296,7 +1331,14 @@ export class MultiContextMatrixService {
           : 'paused';
     const isActuallyPartial = !allContextsCompleted;
 
+    let sessionSummary: Record<string, unknown> | undefined;
+    try {
+      const sessions = JSON.parse(fs.readFileSync(path.join(workspaceDir, 'sessions.json'), 'utf8'));
+      const current = sessions.sessions?.find((s: { sessionId: string }) => s.sessionId === sessions.activeSessionId);
+      if (current) sessionSummary = { sessionId: current.sessionId, status: current.status, progress: current.progress, runtimeSettings: current.runtimeSettings ?? null };
+    } catch { /* Older workspaces may not have session provenance. */ }
     const mergedManifest: CompactResultManifest = {
+      sessionSummary,
       schemaVersion: RESULT_PACKAGE_SCHEMA_VERSION,
       exportId,
       packageId: `multi_ctx_${firstManifest.packageId}`,
@@ -1325,7 +1367,8 @@ export class MultiContextMatrixService {
         maxRetainedGcodesPerModel:
           retentionMode === 'MINIMAL' ? 0 : firstManifest.retentionPolicy.maxRetainedGcodesPerModel,
       },
-      pinnedVersions: firstManifest.pinnedVersions,
+      ...summarizeEvidenceIdentity(finalExps, firstManifest.pinnedVersions),
+      completionSemantics: 'completed means terminal cells (budget/convergence/failure), not planned attempts equal distinct records; dedup preserves evidence',
       totals: {
         modelsTotal: finalModels.length,
         modelsCompleted: modelsCompletedCount,
@@ -1507,10 +1550,10 @@ export function aggregateWorkspaceLifecycleMetrics(
       // Prefer hot Linux SQLite DB when active (up-to-date live commits + 77x faster reads!)
       const dbFile = hotDb && fs.existsSync(hotDb) ? hotDb : bindDb;
       if (!fs.existsSync(dbFile)) continue;
-      const store = new SqliteLabStore(dbFile);
+      const store = new SqliteLabStore(dbFile, { readOnly: true });
       try {
         const active = store.getActiveBatch();
-        const fast = store.getFastLifecycleSummary(active?.batchId);
+        const fast = store.getFastLifecycleSummary();
         const ctrs: LifecycleCounterTotals = {
           totalAttempts: fast.totalAttempts,
           actualOrcaInvocations: fast.actualOrcaInvocations,
@@ -1557,10 +1600,10 @@ export function aggregateWorkspaceLifecycleMetrics(
   } else {
     const singleDb = path.join(workspaceDir, 'lab-state.sqlite');
     if (fs.existsSync(singleDb)) {
-      const store = new SqliteLabStore(singleDb);
+      const store = new SqliteLabStore(singleDb, { readOnly: true });
       try {
         const active = store.getActiveBatch();
-        const fast = store.getFastLifecycleSummary(active?.batchId);
+        const fast = store.getFastLifecycleSummary();
         const ctrs: LifecycleCounterTotals = {
           totalAttempts: fast.totalAttempts,
           actualOrcaInvocations: fast.actualOrcaInvocations,

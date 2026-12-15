@@ -95,4 +95,41 @@ describe('SlicerService helpers', () => {
     expect(formatted.message).toContain('overhangThresholdDeg');
     expect(formatted.fieldErrors.overhangThresholdDeg?.length).toBeGreaterThan(0);
   });
+
+  it('preserves per-slot projectFilaments presetName and clamps profileValues against hardware limits', () => {
+    const specs = resolvePrinterHardwareSpecs('flashforge', 'creator-5-pro', null, {
+      thermalLimits: { maxNozzleTemp: 300, maxBedTemp: 110 },
+    });
+    const settings = slicerSettingsSchema.parse({
+      projectFilaments: [
+        {
+          id: 1,
+          material: 'PLA',
+          presetName: 'My Custom PLA',
+          colorHex: '#111111',
+          nozzleTemp: 215,
+          bedTemp: 60,
+          profileValues: { nozzle_temperature: 215, fan_min_speed: 80 },
+        },
+        {
+          id: 2,
+          material: 'PA-CF',
+          presetName: 'My Custom PA-CF',
+          colorHex: '#222222',
+          nozzleTemp: 330,
+          bedTemp: 120,
+          enablePressureAdvance: true,
+          profileValues: { nozzle_temperature: 330, textured_plate_temp: 120, filament_flow_ratio: 0.96 },
+        },
+      ],
+    });
+
+    const { clamped, warnings } = clampSlicerSettingsToHardware(settings, specs);
+    expect(clamped.projectFilaments?.[0]?.presetName).toBe('My Custom PLA');
+    expect(clamped.projectFilaments?.[1]?.nozzleTemp).toBe(300);
+    expect(clamped.projectFilaments?.[1]?.bedTemp).toBe(110);
+    expect(clamped.projectFilaments?.[1]?.profileValues?.nozzle_temperature).toBe(300);
+    expect(clamped.projectFilaments?.[1]?.profileValues?.textured_plate_temp).toBe(110);
+    expect(warnings.length).toBeGreaterThanOrEqual(2);
+  });
 });

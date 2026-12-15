@@ -496,119 +496,133 @@ export class PrintersService {
       );
     }
 
-    switch (cmd.action) {
-      case 'pause':
-        await driver.pause();
-        break;
-      case 'resume':
-        await driver.resume();
-        break;
-      case 'stop':
-        await driver.stop();
-        break;
-      case 'emergency_stop':
-        await driver.emergencyStop();
-        break;
-      case 'home':
-        await driver.home(cmd.axes);
-        break;
-      case 'light':
-        await driver.setLight(cmd.on);
-        break;
-      case 'temperature':
-        await driver.setTemperature({
-          nozzle: cmd.nozzle,
-          bed: cmd.bed,
-          chamber: cmd.chamber,
-        });
-        break;
-      case 'move':
-        if (!driver.move) throw new BadRequestException('Axis jog not supported by this driver');
-        await driver.move(cmd.axis, cmd.deltaMm);
-        break;
-      case 'fan':
-        if (!driver.setFan) throw new BadRequestException('Fan control not supported by this driver');
-        await driver.setFan(cmd.fan, cmd.speedPercent);
-        break;
-      case 'speed_mode':
-        if (!driver.setSpeedMode) {
-          throw new BadRequestException('Speed mode not supported by this driver');
-        }
-        await driver.setSpeedMode(cmd.mode);
-        break;
-      case 'maintenance':
-        if (!driver.runMaintenance) {
-          throw new BadRequestException('Maintenance routines not supported by this driver');
-        }
-        await driver.runMaintenance(cmd.task);
-        break;
-      case 'filament':
-        if (!driver.filamentOp) {
-          throw new BadRequestException('Filament load/unload not supported by this driver');
-        }
-        await driver.filamentOp(cmd.op, cmd.slot);
-        break;
-      case 'filament_slot': {
-        if (!driver.setFilamentSlot) {
-          throw new BadRequestException('Multi-slot filament editing not supported by this driver');
-        }
-        const rack = driver.getState().filamentRack;
-        const maxSupported = Math.max(1, rack?.totalSlots ?? driver.getState().filamentSlots?.length ?? 4);
-        if (rack?.source === 'telemetry' && !rack.supportsSlotEdit) {
-          throw new BadRequestException('Printer reported read-only / single external filament slot');
-        }
-        if (cmd.slot > maxSupported) {
-          throw new BadRequestException(
-            `Slot ${cmd.slot} exceeds printer detected slot count (${maxSupported})`,
-          );
-        }
-        await driver.setFilamentSlot(cmd.slot, cmd.material, cmd.colorHex);
-        break;
-      }
-      case 'skip_objects': {
-        if (!driver.skipObjects) {
-          throw new BadRequestException('Skip objects is not supported by this printer driver');
-        }
-        await driver.skipObjects(cmd.objectIds);
-        break;
-      }
-      case 'raw_gcode': {
-        if (user.role === 'renter') {
-          throw new ForbiddenException('Raw G-code terminal is restricted to operators and admins');
-        }
-        if (!driver.sendRawGcode) {
-          throw new BadRequestException('Raw G-code terminal is not supported by this printer driver');
-        }
-        const forbiddenRaw = /\b(M997|M999|M502|M500|M112|M303|FIRMWARE_RESTART|SAVE_CONFIG|SHUTDOWN)\b/i;
-        if (forbiddenRaw.test(cmd.gcode)) {
-          throw new BadRequestException('Blocked dangerous firmware/system G-code command');
-        }
-        const printerRow = await this.prisma.printer.findUnique({
-          where: { id },
-          select: { brand: true, model: true, hardwareSpecs: true },
-        });
-        if (printerRow) {
-          const specs = this.resolveSpecs(printerRow, driver.getFirmwareSpecs?.() ?? null);
-          const v = this.gcodeValidator.validate(cmd.gcode, {
-            maxNozzleTemp: specs.thermalLimits.maxNozzleTemp,
-            maxBedTemp: specs.thermalLimits.maxBedTemp,
-            maxChamberTemp: specs.thermalLimits.maxChamberTemp,
-            buildVolume: specs.buildVolumeMm,
-            travelLimitsMm: specs.travelLimitsMm,
-            maxAccelMmS2: specs.motionLimits.maxAccelMmS2,
-            maxFeedratePct: specs.motionLimits.maxFeedratePct,
-            maxFlowPct: specs.motionLimits.maxFlowPct,
-            printerBrand: printerRow.brand,
-            printerModel: printerRow.model,
-            remainingRentalSec: null,
+    try {
+      switch (cmd.action) {
+        case 'pause':
+          await driver.pause();
+          break;
+        case 'resume':
+          await driver.resume();
+          break;
+        case 'stop':
+          await driver.stop();
+          break;
+        case 'emergency_stop':
+          await driver.emergencyStop();
+          break;
+        case 'home':
+          await driver.home(cmd.axes);
+          break;
+        case 'light':
+          await driver.setLight(cmd.on);
+          break;
+        case 'temperature':
+          await driver.setTemperature({
+            nozzle: cmd.nozzle,
+            bed: cmd.bed,
+            chamber: cmd.chamber,
           });
-          if (!v.safe) {
-            throw new BadRequestException(`G-code blocked by safety policy: ${v.violations.join('; ')}`);
+          break;
+        case 'move':
+          if (!driver.move) throw new BadRequestException('Axis jog not supported by this driver');
+          await driver.move(cmd.axis, cmd.deltaMm);
+          break;
+        case 'fan':
+          if (!driver.setFan) throw new BadRequestException('Fan control not supported by this driver');
+          await driver.setFan(cmd.fan, cmd.speedPercent);
+          break;
+        case 'speed_mode':
+          if (!driver.setSpeedMode) {
+            throw new BadRequestException('Speed mode not supported by this driver');
           }
+          await driver.setSpeedMode(cmd.mode);
+          break;
+        case 'maintenance':
+          if (!driver.runMaintenance) {
+            throw new BadRequestException('Maintenance routines not supported by this driver');
+          }
+          await driver.runMaintenance(cmd.task);
+          break;
+        case 'filament':
+          if (!driver.filamentOp) {
+            throw new BadRequestException('Filament load/unload not supported by this driver');
+          }
+          await driver.filamentOp(cmd.op, cmd.slot);
+          break;
+        case 'filament_slot': {
+          if (!driver.setFilamentSlot) {
+            throw new BadRequestException('Multi-slot filament editing not supported by this driver');
+          }
+          const rack = driver.getState().filamentRack;
+          const maxSupported = Math.max(1, rack?.totalSlots ?? driver.getState().filamentSlots?.length ?? 4);
+          if (rack?.source === 'telemetry' && !rack.supportsSlotEdit) {
+            throw new BadRequestException('Printer reported read-only / single external filament slot');
+          }
+          if (cmd.slot > maxSupported) {
+            throw new BadRequestException(
+              `Slot ${cmd.slot} exceeds printer detected slot count (${maxSupported})`,
+            );
+          }
+          await driver.setFilamentSlot(cmd.slot, cmd.material, cmd.colorHex);
+          break;
         }
-        await driver.sendRawGcode(cmd.gcode);
-        break;
+        case 'skip_objects': {
+          if (!driver.skipObjects) {
+            throw new BadRequestException('Skip objects is not supported by this printer driver');
+          }
+          await driver.skipObjects(cmd.objectIds);
+          break;
+        }
+        case 'raw_gcode': {
+          if (user.role === 'renter') {
+            throw new ForbiddenException('Raw G-code terminal is restricted to operators and admins');
+          }
+          if (!driver.sendRawGcode) {
+            throw new BadRequestException('Raw G-code terminal is not supported by this printer driver');
+          }
+          const forbiddenRaw = /\b(M997|M999|M502|M500|M112|M303|FIRMWARE_RESTART|SAVE_CONFIG|SHUTDOWN)\b/i;
+          if (forbiddenRaw.test(cmd.gcode)) {
+            throw new BadRequestException('Blocked dangerous firmware/system G-code command');
+          }
+          const printerRow = await this.prisma.printer.findUnique({
+            where: { id },
+            select: { brand: true, model: true, hardwareSpecs: true },
+          });
+          if (printerRow) {
+            const specs = this.resolveSpecs(printerRow, driver.getFirmwareSpecs?.() ?? null);
+            const v = this.gcodeValidator.validate(cmd.gcode, {
+              maxNozzleTemp: specs.thermalLimits.maxNozzleTemp,
+              maxBedTemp: specs.thermalLimits.maxBedTemp,
+              maxChamberTemp: specs.thermalLimits.maxChamberTemp,
+              buildVolume: specs.buildVolumeMm,
+              travelLimitsMm: specs.travelLimitsMm,
+              maxAccelMmS2: specs.motionLimits.maxAccelMmS2,
+              maxFeedratePct: specs.motionLimits.maxFeedratePct,
+              maxFlowPct: specs.motionLimits.maxFlowPct,
+              printerBrand: printerRow.brand,
+              printerModel: printerRow.model,
+              remainingRentalSec: null,
+            });
+            if (!v.safe) {
+              throw new BadRequestException(`G-code blocked by safety policy: ${v.violations.join('; ')}`);
+            }
+          }
+          await driver.sendRawGcode(cmd.gcode);
+          break;
+        }
       }
+    } catch (err) {
+      await this.prisma.printerEvent
+        .create({
+          data: {
+            printerId: id,
+            level: 'warn',
+            type: 'cmd_failed',
+            message: `Command ${cmd.action} failed: ${(err as Error).message}`.slice(0, 512),
+          },
+        })
+        .catch(() => {});
+      throw err;
     }
 
     await this.prisma.printerEvent.create({
@@ -699,8 +713,8 @@ export class PrintersService {
       flowCali: z.boolean().optional(),
       vibrationCali: z.boolean().optional(),
       useAms: z.boolean().optional(),
-      estimatedSec: z.number().int().min(0).optional(),
-      filamentGrams: z.number().min(0).optional(),
+      estimatedSec: z.number().int().min(0).nullish(),
+      filamentGrams: z.number().min(0).nullish(),
     });
     const parsed = schema.safeParse(raw);
     if (!parsed.success) {

@@ -685,6 +685,7 @@ describe('Phase 10 — Integration Tests, Golden Benchmark Validation, 20 Regres
     // Case 20: Held-out dataset split non-leakage in RAG
     emptyRag.registerVirtualExperiments([
       {
+        ragEligible: true, measurementComplete: true, lifecycleStatus: 'effective', provenanceVerified: true,
         id: 've_dev_1',
         modelHash: 'm_dev',
         modelFamily: 'fam_dev',
@@ -698,6 +699,7 @@ describe('Phase 10 — Integration Tests, Golden Benchmark Validation, 20 Regres
         evaluationSummary: {},
       },
       {
+        ragEligible: true, measurementComplete: true, lifecycleStatus: 'effective', provenanceVerified: true,
         id: 've_held_1',
         modelHash: 'm_held',
         modelFamily: 'fam_held',

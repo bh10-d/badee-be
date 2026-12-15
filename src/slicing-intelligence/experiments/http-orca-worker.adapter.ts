@@ -9,6 +9,7 @@ import type {
 } from './headless-slicing.service';
 
 let sharedRegistrySingleton: AuthoritativeProfileRegistryService | null = null;
+const cachedFactoryMachineValues = new Map<string, Record<string, unknown>>();
 function getAuthoritativeRegistry(): AuthoritativeProfileRegistryService {
   if (!sharedRegistrySingleton) {
     sharedRegistrySingleton = new AuthoritativeProfileRegistryService();
@@ -17,7 +18,7 @@ function getAuthoritativeRegistry(): AuthoritativeProfileRegistryService {
 }
 
 /**
- * Production HTTP Adapter to OrcaSlicer 2.3.0 Docker Worker (Master Plan V2 — Phase 10.5 Task 1 & 7).
+ * Production HTTP Adapter to OrcaSlicer 2.5.3 Docker Worker (Master Plan V2 — Phase 10.5 Task 1 & 7).
  *
  * Calls live `POST ${SLICER_SERVICE_URL}/slice` with full OrcaSlicer process/filament/machine profiles,
  * layer ranges, and scene transforms — ZERO mock output, ZERO Studio/Queue side effects!
@@ -45,7 +46,10 @@ function boolOr(v: unknown, fallback: boolean): boolean {
  * shared identically by `HttpOrcaWorkerAdapter` (host HTTP worker) and `DirectOrcaCliAdapter`
  * (Portable Offline Lab running `--network none` directly against `slicer-worker/slice-runner.mjs`).
  */
-export function buildOrcaWorkerPayload(input: SlicerAdapterInput): Record<string, unknown> {
+export function buildOrcaWorkerPayload(
+  input: SlicerAdapterInput,
+  opts?: { inProcessDirect?: boolean },
+): Record<string, unknown> {
   const proc = input.resolvedConfig.process ?? {};
   const fil = input.resolvedConfig.filament ?? {};
   const mach = input.resolvedConfig.printer ?? {};
@@ -94,8 +98,13 @@ export function buildOrcaWorkerPayload(input: SlicerAdapterInput): Record<string
       ctx.nozzle.diameterMm,
       ctx.filament.family,
     );
-    const factoryBundle = registry.buildFactoryConfigurationBundle(authCtx);
-    baseMachineValues = { ...factoryBundle.printer };
+    let cachedMach = cachedFactoryMachineValues.get(authCtx.contextId);
+    if (!cachedMach) {
+      const factoryBundle = registry.buildFactoryConfigurationBundle(authCtx);
+      cachedMach = { ...factoryBundle.printer };
+      cachedFactoryMachineValues.set(authCtx.contextId, cachedMach);
+    }
+    baseMachineValues = cachedMach;
     const explicitEnablePa =
       fil.enable_pressure_advance !== undefined ? boolOr(fil.enable_pressure_advance, false) : undefined;
     const paDecision = registry.resolvePressureAdvanceDecision(authCtx, {
@@ -120,10 +129,16 @@ export function buildOrcaWorkerPayload(input: SlicerAdapterInput): Record<string
 
   return {
     files: [
-      {
-        filename: input.filename,
-        stlBase64: input.stlBuffer.toString('base64'),
-      },
+      opts?.inProcessDirect
+        ? {
+            filename: input.filename,
+            stlBuffer: input.stlBuffer,
+            stlSha256: input.stlSha256,
+          }
+        : {
+            filename: input.filename,
+            stlBase64: input.stlBuffer.toString('base64'),
+          },
     ],
     printerBrand: ctx.printer.brand,
     printerModel: ctx.printer.model,
@@ -194,7 +209,7 @@ export function buildOrcaWorkerPayload(input: SlicerAdapterInput): Record<string
 
 @Injectable()
 export class HttpOrcaWorkerAdapter implements SlicerExecutionAdapter {
-  readonly adapterName = 'http_orca_slicer_2_3_0';
+  readonly adapterName = 'http_orca_slicer_2_5_3';
 
   private workerUrl: string;
   private timeoutMs: number;

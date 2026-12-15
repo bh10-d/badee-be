@@ -210,6 +210,8 @@ export function buildPlate3mf({
   parts,
   buildVolumeMm = { x: 256, y: 256, z: 256 },
   preservePlacement = false,
+  wipeTowerX = null,
+  wipeTowerY = null,
   projectSettings = null,
 }) {
   const volX = Number(buildVolumeMm?.x || 256);
@@ -529,12 +531,22 @@ export function buildPlate3mf({
     ` <build>\n${buildItemsXml.join('\n')}\n </build>\n` +
     `</model>\n`;
 
+  const wipeTowerMetaLines =
+    wipeTowerX !== null &&
+    wipeTowerY !== null &&
+    Number.isFinite(Number(wipeTowerX)) &&
+    Number.isFinite(Number(wipeTowerY))
+      ? `  <metadata key="wipe_tower_x" value="${Number(wipeTowerX).toFixed(2)}"/>\n` +
+        `  <metadata key="wipe_tower_y" value="${Number(wipeTowerY).toFixed(2)}"/>\n`
+      : '';
+
   const modelSettingsXml =
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
     `<config>\n${modelSettingsObjectsXml.join('\n')}\n` +
     ` <plate>\n` +
     `  <metadata key="plater_id" value="1"/>\n` +
     `  <metadata key="plater_name" value=""/>\n` +
+    wipeTowerMetaLines +
     `${plateInstancesXml.join('\n')}\n` +
     ` </plate>\n` +
     `</config>\n`;

@@ -1,0 +1,11 @@
+const fs=require('node:fs'),crypto=require('node:crypto'),zlib=require('node:zlib');
+const {readPortableZipFile}=require('../dist/slicing-intelligence/offline-lab/portable-zip.util.js');
+const input=process.argv[2]||'offline-lab/results/experiment-results-minimal-2026-12-13T08-40-02.zip';
+const map=new Map(readPortableZipFile(input).map(e=>[e.name,e.data]));
+const lines=map.get('checksums.sha256').toString().trim().split(/\r?\n/);
+const invalid=lines.filter(line=>{const [,h,n]=line.match(/^([a-f0-9]{64})\s+\*?(.+)$/)||[];return !map.has(n)||crypto.createHash('sha256').update(map.get(n)).digest('hex')!==h;});
+const rows=zlib.gunzipSync(map.get('experiments.jsonl.gz')).toString().trim().split(/\r?\n/).map(JSON.parse);
+const count=(arr,fn)=>arr.reduce((o,r)=>{const k=String(fn(r));o[k]=(o[k]||0)+1;return o},{});
+const recent=rows.filter(r=>r.createdAt>='2026-12-13');
+const out={input,sha256:crypto.createHash('sha256').update(fs.readFileSync(input)).digest('hex'),checksums:lines.length,invalid,records:rows.length,recordKeys:Object.keys(rows[0]),recentCount:recent.length,byHeader:count(rows,r=>r.measurementReport?.metadata?.slicerName),recentHeader:count(recent,r=>r.measurementReport?.metadata?.slicerName),byAnalyzer:count(rows,r=>r.analyzerVersion),byOptimizer:count(rows,r=>r.optimizerVersion),byLifecycle:count(rows,r=>r.lifecycleStatus),legacyEligible:rows.filter(r=>r.ragEligible).length,byModel:count(recent,r=>r.modelHash),vpqe:rows.filter(r=>r.vpqeSummary).length};
+fs.writeFileSync('backend/storage/p0-runtime-audit/zip-evidence.json',JSON.stringify(out,null,2));console.log(JSON.stringify(out,null,2));

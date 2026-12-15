@@ -83,6 +83,7 @@ export const slicerSettingsSchema = z.object({
   enablePrimeTower: z.boolean().optional(),
   primeTowerWidthMm: z.number().min(10).max(80).optional(),
   primeVolumeMm3: z.number().min(5).max(150).optional(),
+  primeTowerPos: z.object({ x: z.number().min(-400).max(400), y: z.number().min(-400).max(400) }).optional(),
   flushIntoInfill: z.boolean().optional(),
   flushIntoSupport: z.boolean().optional(),
   flushVolumesMatrix: z.array(z.number().min(0).max(1200)).max(256).optional(),
@@ -92,6 +93,7 @@ export const slicerSettingsSchema = z.object({
         id: z.number().int().min(1).max(16),
         material: z.string().trim().min(1).max(32).optional(),
         materialCode: z.string().trim().min(1).max(32).optional(),
+        presetName: z.string().trim().max(120).optional(),
         colorHex: z.string().trim().max(16),
         nozzleTemp: z.number().min(160).max(350).optional(),
         bedTemp: z.number().min(0).max(130).optional(),
@@ -100,6 +102,8 @@ export const slicerSettingsSchema = z.object({
         maxVolSpeed: z.number().min(2).max(45).optional(),
         flowRatio: z.number().min(0.7).max(1.3).optional(),
         pressureAdvance: z.number().min(0).max(0.3).optional(),
+        enablePressureAdvance: z.boolean().optional(),
+        profileValues: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
         explicitOverride: z.boolean().optional(),
       }),
     )
@@ -361,6 +365,20 @@ export function clampSlicerSettingsToHardware(
     bedTemp = maxBed;
   }
 
+  const clampFilamentProfileMap = (
+    fil: Record<string, string | number | boolean>,
+    label: string,
+  ) => {
+    for (const k of NOZZLE_TEMP_KEYS) {
+      clampScalarMapValue(fil, k, maxNoz, label, warnings);
+    }
+    for (const k of BED_TEMP_KEYS) {
+      clampScalarMapValue(fil, k, maxBed, label, warnings);
+    }
+    clampScalarMapValue(fil, 'chamber_temperature', maxChamber, label, warnings);
+    clampScalarMapValue(fil, 'chamber_minimal_temperature', maxChamber, label, warnings);
+  };
+
   const projectFilaments = settings.projectFilaments?.map((f, idx) => {
     const out = { ...f };
     if (out.nozzleTemp !== undefined && out.nozzleTemp > maxNoz) {
@@ -378,6 +396,10 @@ export function clampSlicerSettingsToHardware(
     if (out.firstBedTemp !== undefined && out.firstBedTemp > maxBed) {
       warnings.push(`Spool #${idx + 1} firstBedTemp clamped from ${out.firstBedTemp}°C to ${maxBed}°C`);
       out.firstBedTemp = maxBed;
+    }
+    if (out.profileValues) {
+      out.profileValues = { ...out.profileValues };
+      clampFilamentProfileMap(out.profileValues, `Spool #${idx + 1} profile`);
     }
     return out;
   });
@@ -405,14 +427,7 @@ export function clampSlicerSettingsToHardware(
       : undefined;
 
     if (fil) {
-      for (const k of NOZZLE_TEMP_KEYS) {
-        clampScalarMapValue(fil, k, maxNoz, 'Filament profile', warnings);
-      }
-      for (const k of BED_TEMP_KEYS) {
-        clampScalarMapValue(fil, k, maxBed, 'Filament profile', warnings);
-      }
-      clampScalarMapValue(fil, 'chamber_temperature', maxChamber, 'Filament profile', warnings);
-      clampScalarMapValue(fil, 'chamber_minimal_temperature', maxChamber, 'Filament profile', warnings);
+      clampFilamentProfileMap(fil, 'Filament profile');
     }
 
     if (proc) {
@@ -502,7 +517,7 @@ export function computeSliceCacheKey(
   settings: SlicerSettingsDto,
 ): string {
   const h = createHash('sha256');
-  h.update(`${brand}:${model}|`);
+  h.update(`v2:${brand}:${model}|`);
   h.update(JSON.stringify(settings));
   for (const f of files) {
     h.update(`|${f.filename}:${createHash('sha256').update(f.stlBase64).digest('hex')}`);
@@ -517,7 +532,7 @@ export function computeSpooledCacheKey(
   settings: SlicerSettingsDto,
 ): string {
   const h = createHash('sha256');
-  h.update(`bin:${brand}:${model}|`);
+  h.update(`v2:bin:${brand}:${model}|`);
   h.update(JSON.stringify(settings));
   for (const f of files) {
     h.update(`|${f.filename}:${f.sha256}`);

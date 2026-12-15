@@ -50,11 +50,20 @@ export interface FilamentProfileIdentity {
 export interface ExperimentResourceUsage {
   cpuUserMs: number;
   cpuSystemMs: number;
+  /** Legacy field: Node.js worker daemon RSS (MB) at experiment completion (NOT per-Orca RSS!). */
   peakRssMb: number;
   heapUsedDeltaMb: number;
   gcodeRawBytes: number;
   gcodeCompressedBytes: number;
   artifactDeduplicated: boolean;
+  /** Phase 11.5 P1: Explicit scoped memory metrics at completion */
+  memoryScope?: 'node_daemon_process';
+  daemonRssMb?: number;
+  v8HeapUsedMb?: number;
+  v8HeapTotalMb?: number;
+  v8ExternalMb?: number;
+  v8ArrayBuffersMb?: number;
+  containerMemoryCurrentMb?: number | null;
 }
 
 export interface ExperimentValidationSummary {
@@ -119,6 +128,7 @@ export interface VirtualExperimentRecordV2 {
 }
 
 export interface ReproducibilityFactors {
+  vpqeIdentity?: string;
   modelHash: string;
   sceneHash: string;
   printerBrand: string;
@@ -146,6 +156,7 @@ export interface ReproducibilityFactors {
  */
 export function computeReproducibilityKey(factors: ReproducibilityFactors): string {
   const canonicalPayload = {
+    ...(factors.vpqeIdentity ? { vpqeIdentity: factors.vpqeIdentity } : {}),
     modelHash: factors.modelHash,
     sceneHash: factors.sceneHash,
     printerBrand: factors.printerBrand.trim().toLowerCase(),

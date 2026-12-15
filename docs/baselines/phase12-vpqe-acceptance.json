@@ -1,0 +1,375 @@
+{
+  "schemaVersion": "1.0.0",
+  "engineVersion": "OrcaSlicer 2.5.3",
+  "analyzerVersion": "0.1.0",
+  "engineBinarySha256": "28d272024125196580824c46d9080de921cb60c2ead08fe12ac1e0c6388fb686",
+  "sliceRunnerSha256": "7a53a31764e0bb66d9866700e02e4a1ea3824c0a09e2ff843e9822feea7c95fd",
+  "dockerImageId": "sha256:107e9429010e9d73c3f037e9c5d8261c04a687354561fc05cb1933a4670d9b20",
+  "evidenceDirectory": "offline-lab/results/vpqe-20261213-023615",
+  "status": "complete_for_scope",
+  "physicalQc": "UNKNOWN",
+  "productionEligible": false,
+  "networkMode": "none",
+  "wrapperExitCode": 0,
+  "memoryLimitEnforcedByHost": false,
+  "flatControlNormalizedToolpathUnchanged": true,
+  "tests": {
+    "suites": 3,
+    "passed": 24
+  },
+  "entries": [
+    {
+      "fixture": "flat",
+      "mode": "planar",
+      "effectiveConfig": {
+        "zaa_dont_alternate_fill_direction": "0",
+        "zaa_enabled": "0",
+        "zaa_min_z": "0.05",
+        "zaa_minimize_perimeter_height": "35"
+      },
+      "nonPlanarSegments": 0,
+      "p95MmAt02": 0,
+      "maxMmAt02": 0.20000000000000018,
+      "p95MmAt01": 0,
+      "maxMmAt01": 2.8,
+      "coveragePercent": 100,
+      "comparison": null,
+      "finerGridComparison": null,
+      "analysisMs": 57.67746299999999,
+      "gridBytes": 90000,
+      "canonical": {
+        "analyzerVersion": "2.0.0",
+        "normalizedToolpathHash": "b1dbdd48ee137e2547d52c2527aafea267e452b196a160ae593a644d561c895d",
+        "layers": 15,
+        "materialGrams": 0.48,
+        "modelVolumeMm3": 298.38709677419354,
+        "commandedMotionTimeSec": 164.92
+      }
+    },
+    {
+      "fixture": "flat",
+      "mode": "zaa",
+      "effectiveConfig": {
+        "zaa_dont_alternate_fill_direction": "0",
+        "zaa_enabled": "1",
+        "zaa_min_z": "0.05",
+        "zaa_minimize_perimeter_height": "35"
+      },
+      "nonPlanarSegments": 0,
+      "p95MmAt02": 0,
+      "maxMmAt02": 0.20000000000000018,
+      "p95MmAt01": 0,
+      "maxMmAt01": 2.8,
+      "coveragePercent": 100,
+      "comparison": {
+        "comparable": true,
+        "p95DeltaMm": 0,
+        "coveredSamplePercentDelta": 0,
+        "withinTolerancePercentDelta": 0,
+        "observedUpperEnvelopeImprovement": false,
+        "productionRecommendation": false,
+        "physicalQc": "UNKNOWN"
+      },
+      "finerGridComparison": {
+        "comparable": true,
+        "p95DeltaMm": 0,
+        "coveredSamplePercentDelta": 0,
+        "withinTolerancePercentDelta": 0,
+        "observedUpperEnvelopeImprovement": false,
+        "productionRecommendation": false,
+        "physicalQc": "UNKNOWN"
+      },
+      "analysisMs": 38.38659599999983,
+      "gridBytes": 90000,
+      "canonical": {
+        "analyzerVersion": "2.0.0",
+        "normalizedToolpathHash": "b1dbdd48ee137e2547d52c2527aafea267e452b196a160ae593a644d561c895d",
+        "layers": 15,
+        "materialGrams": 0.48,
+        "modelVolumeMm3": 298.38709677419354,
+        "commandedMotionTimeSec": 164.92
+      }
+    },
+    {
+      "fixture": "flat",
+      "mode": "fine-layer",
+      "effectiveConfig": {
+        "zaa_dont_alternate_fill_direction": "0",
+        "zaa_enabled": "0",
+        "zaa_min_z": "0.05",
+        "zaa_minimize_perimeter_height": "35"
+      },
+      "nonPlanarSegments": 0,
+      "p95MmAt02": 0,
+      "maxMmAt02": 0.10000000000000009,
+      "p95MmAt01": 0,
+      "maxMmAt01": 2.9,
+      "coveragePercent": 100,
+      "comparison": {
+        "comparable": true,
+        "p95DeltaMm": 0,
+        "coveredSamplePercentDelta": 0,
+        "withinTolerancePercentDelta": -0.11111111111111427,
+        "observedUpperEnvelopeImprovement": false,
+        "productionRecommendation": false,
+        "physicalQc": "UNKNOWN"
+      },
+      "finerGridComparison": {
+        "comparable": true,
+        "p95DeltaMm": 0,
+        "coveredSamplePercentDelta": 0,
+        "withinTolerancePercentDelta": 0.04166666666665719,
+        "observedUpperEnvelopeImprovement": false,
+        "productionRecommendation": false,
+        "physicalQc": "UNKNOWN"
+      },
+      "analysisMs": 46.97619400000008,
+      "gridBytes": 90000,
+      "canonical": {
+        "analyzerVersion": "2.0.0",
+        "normalizedToolpathHash": "bb0f3ff801fa0faca1963a60fb06dc94646333dcb8402586ed2896c0120ecb82",
+        "layers": 30,
+        "materialGrams": 0.43,
+        "modelVolumeMm3": 266.1290322580645,
+        "commandedMotionTimeSec": 191.23
+      }
+    },
+    {
+      "fixture": "ramp",
+      "mode": "planar",
+      "effectiveConfig": {
+        "zaa_dont_alternate_fill_direction": "0",
+        "zaa_enabled": "0",
+        "zaa_min_z": "0.05",
+        "zaa_minimize_perimeter_height": "35"
+      },
+      "nonPlanarSegments": 0,
+      "p95MmAt02": 0.07500000000000195,
+      "maxMmAt02": 0.07500000000000329,
+      "p95MmAt01": 0.08750000000000124,
+      "maxMmAt01": 4.687500000000003,
+      "coveragePercent": 100,
+      "comparison": null,
+      "finerGridComparison": null,
+      "analysisMs": 38.18740200000002,
+      "gridBytes": 90000,
+      "canonical": {
+        "analyzerVersion": "2.0.0",
+        "normalizedToolpathHash": "89ac2e2a707d8f162637398064e9dfde99e297653ce7f738ea89f43295a82499",
+        "layers": 25,
+        "materialGrams": 0.5,
+        "modelVolumeMm3": 314.51612903225805,
+        "commandedMotionTimeSec": 184.04
+      }
+    },
+    {
+      "fixture": "ramp",
+      "mode": "zaa",
+      "effectiveConfig": {
+        "zaa_dont_alternate_fill_direction": "0",
+        "zaa_enabled": "1",
+        "zaa_min_z": "0.05",
+        "zaa_minimize_perimeter_height": "35"
+      },
+      "nonPlanarSegments": 536,
+      "p95MmAt02": 0.028000000000003133,
+      "maxMmAt02": 0.1750000000000016,
+      "p95MmAt01": 0.040500000000001535,
+      "maxMmAt01": 0.18749999999999734,
+      "coveragePercent": 100,
+      "comparison": {
+        "comparable": true,
+        "p95DeltaMm": -0.04699999999999882,
+        "coveredSamplePercentDelta": 0,
+        "withinTolerancePercentDelta": -0.055555555555557135,
+        "observedUpperEnvelopeImprovement": false,
+        "productionRecommendation": false,
+        "physicalQc": "UNKNOWN"
+      },
+      "finerGridComparison": {
+        "comparable": true,
+        "p95DeltaMm": -0.04699999999999971,
+        "coveredSamplePercentDelta": 0,
+        "withinTolerancePercentDelta": 0.19444444444444287,
+        "observedUpperEnvelopeImprovement": true,
+        "productionRecommendation": false,
+        "physicalQc": "UNKNOWN"
+      },
+      "analysisMs": 43.79141900000013,
+      "gridBytes": 90000,
+      "canonical": {
+        "analyzerVersion": "2.0.0",
+        "normalizedToolpathHash": "489fc5966df75806b0f14cacab5667268b86f62a7ac962499487e3be6bbb7958",
+        "layers": 25,
+        "materialGrams": 0.5,
+        "modelVolumeMm3": 314.51612903225805,
+        "commandedMotionTimeSec": 184.33
+      }
+    },
+    {
+      "fixture": "ramp",
+      "mode": "fine-layer",
+      "effectiveConfig": {
+        "zaa_dont_alternate_fill_direction": "0",
+        "zaa_enabled": "0",
+        "zaa_min_z": "0.05",
+        "zaa_minimize_perimeter_height": "35"
+      },
+      "nonPlanarSegments": 0,
+      "p95MmAt02": 0.02500000000000302,
+      "maxMmAt02": 0.025000000000003908,
+      "p95MmAt01": 0.03750000000000275,
+      "maxMmAt01": 0.08750000000000302,
+      "coveragePercent": 100,
+      "comparison": {
+        "comparable": true,
+        "p95DeltaMm": -0.049999999999998934,
+        "coveredSamplePercentDelta": 0,
+        "withinTolerancePercentDelta": 0,
+        "observedUpperEnvelopeImprovement": true,
+        "productionRecommendation": false,
+        "physicalQc": "UNKNOWN"
+      },
+      "finerGridComparison": {
+        "comparable": true,
+        "p95DeltaMm": -0.04999999999999849,
+        "coveredSamplePercentDelta": 0.013888888888885731,
+        "withinTolerancePercentDelta": 0.43055555555555713,
+        "observedUpperEnvelopeImprovement": true,
+        "productionRecommendation": false,
+        "physicalQc": "UNKNOWN"
+      },
+      "analysisMs": 36.28605299999981,
+      "gridBytes": 90000,
+      "canonical": {
+        "analyzerVersion": "2.0.0",
+        "normalizedToolpathHash": "bb656e9881ef7ffddedfd982433dcf67f92fac74b1490bd5f61a0b95f821b5aa",
+        "layers": 50,
+        "materialGrams": 0.46,
+        "modelVolumeMm3": 290.3225806451613,
+        "commandedMotionTimeSec": 252.08
+      }
+    },
+    {
+      "fixture": "wave",
+      "mode": "planar",
+      "effectiveConfig": {
+        "zaa_dont_alternate_fill_direction": "0",
+        "zaa_enabled": "0",
+        "zaa_min_z": "0.05",
+        "zaa_minimize_perimeter_height": "35"
+      },
+      "nonPlanarSegments": 0,
+      "p95MmAt02": 0.09626483917236683,
+      "maxMmAt02": 0.29399547576904306,
+      "p95MmAt01": 0.09691076278686372,
+      "maxMmAt01": 3.845606565475464,
+      "coveragePercent": 100,
+      "comparison": null,
+      "finerGridComparison": null,
+      "analysisMs": 41.04700700000012,
+      "gridBytes": 90000,
+      "canonical": {
+        "analyzerVersion": "2.0.0",
+        "normalizedToolpathHash": "622c1f74b229846e334feaec720dd417290b6b9570fad7133e4c4c229872c5fb",
+        "layers": 27,
+        "materialGrams": 0.57,
+        "modelVolumeMm3": 370.96774193548384,
+        "commandedMotionTimeSec": 213.57
+      }
+    },
+    {
+      "fixture": "wave",
+      "mode": "zaa",
+      "effectiveConfig": {
+        "zaa_dont_alternate_fill_direction": "0",
+        "zaa_enabled": "1",
+        "zaa_min_z": "0.05",
+        "zaa_minimize_perimeter_height": "35"
+      },
+      "nonPlanarSegments": 1962,
+      "p95MmAt02": 0.10835127108225384,
+      "maxMmAt02": 0.4464097023010254,
+      "p95MmAt01": 0.09759063339232554,
+      "maxMmAt01": 3.845606565475464,
+      "coveragePercent": 100,
+      "comparison": {
+        "comparable": true,
+        "p95DeltaMm": 0.012086431909887008,
+        "coveredSamplePercentDelta": 0,
+        "withinTolerancePercentDelta": -2.444444444444457,
+        "observedUpperEnvelopeImprovement": false,
+        "productionRecommendation": false,
+        "physicalQc": "UNKNOWN"
+      },
+      "finerGridComparison": {
+        "comparable": true,
+        "p95DeltaMm": 0.0006798706054618187,
+        "coveredSamplePercentDelta": 0,
+        "withinTolerancePercentDelta": -2.006944444444443,
+        "observedUpperEnvelopeImprovement": false,
+        "productionRecommendation": false,
+        "physicalQc": "UNKNOWN"
+      },
+      "analysisMs": 47.13059499999963,
+      "gridBytes": 90000,
+      "canonical": {
+        "analyzerVersion": "2.0.0",
+        "normalizedToolpathHash": "0fd1aa77e4db302041c967e7a70d9de017a399127a202f12e8f233093f30ce0a",
+        "layers": 27,
+        "materialGrams": 0.56,
+        "modelVolumeMm3": 362.9032258064517,
+        "commandedMotionTimeSec": 213.52
+      }
+    },
+    {
+      "fixture": "wave",
+      "mode": "fine-layer",
+      "effectiveConfig": {
+        "zaa_dont_alternate_fill_direction": "0",
+        "zaa_enabled": "0",
+        "zaa_min_z": "0.05",
+        "zaa_minimize_perimeter_height": "35"
+      },
+      "nonPlanarSegments": 0,
+      "p95MmAt02": 0.04975118637084419,
+      "maxMmAt02": 0.1269383430480966,
+      "p95MmAt01": 0.04931292533874698,
+      "maxMmAt01": 3.945606565475464,
+      "coveragePercent": 100,
+      "comparison": {
+        "comparable": true,
+        "p95DeltaMm": -0.04651365280152264,
+        "coveredSamplePercentDelta": 0,
+        "withinTolerancePercentDelta": 3.444444444444443,
+        "observedUpperEnvelopeImprovement": true,
+        "productionRecommendation": false,
+        "physicalQc": "UNKNOWN"
+      },
+      "finerGridComparison": {
+        "comparable": true,
+        "p95DeltaMm": -0.04759783744811674,
+        "coveredSamplePercentDelta": 0,
+        "withinTolerancePercentDelta": 2.5138888888888857,
+        "observedUpperEnvelopeImprovement": false,
+        "productionRecommendation": false,
+        "physicalQc": "UNKNOWN"
+      },
+      "analysisMs": 56.727772000000186,
+      "gridBytes": 90000,
+      "canonical": {
+        "analyzerVersion": "2.0.0",
+        "normalizedToolpathHash": "7b3a0005b0fc56dc901f093f51e5347a78360d55b6f68551e491946ca154e3c2",
+        "layers": 55,
+        "materialGrams": 0.53,
+        "modelVolumeMm3": 346.77419354838713,
+        "commandedMotionTimeSec": 268.35
+      }
+    }
+  ],
+  "limitations": [
+    "Upper-envelope nominal capsule approximation only. Neither physical surface quality nor underhang/support/collision safety is certified.",
+    "Boundary samples are sensitive to bead footprint and grid resolution; large local maxima are retained, not averaged away.",
+    "Docker reports unavailable cgroup memory limits on this host. Application grid/mesh/operation bounds remain active."
+  ]
+}

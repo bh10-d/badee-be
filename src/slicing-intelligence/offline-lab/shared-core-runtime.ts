@@ -18,8 +18,14 @@ import { CanonicalGcodeMeasurementService } from '../measurement/canonical-gcode
 import { PrintTimeAttributionService } from '../measurement/print-time-attribution.service';
 import { AdaptiveSearchService } from '../optimization/adaptive-search.service';
 import { CandidateProposalService } from '../optimization/candidate-proposal.service';
+import { CompositionalReasoningV4Service } from '../optimization/compositional-reasoning-v4.service';
 import { FunctionalAdvisorsService } from '../optimization/functional-advisors.service';
+import { QualityGuidedOptimizerService } from '../optimization/quality-guided-optimizer.service';
 import { RefinementStrategiesService } from '../optimization/refinement-strategies.service';
+import { ProcessPhysicsModelService } from '../physics/process-physics-model.service';
+import { DepositionSupportAnalyzerService } from '../quality/deposition-support-analyzer.service';
+import { FullSurfaceQualityService } from '../quality/full-surface-quality.service';
+import { VirtualPrintQualityService } from '../quality/virtual-print-quality.service';
 import { AdvancedRagService } from '../retrieval/advanced-rag.service';
 import { KnowledgeRelationshipGraphService } from '../retrieval/knowledge-relationship-graph.service';
 import { HardwareSafetyGateService } from '../safety/hardware-safety-gate.service';
@@ -46,6 +52,12 @@ export interface StandaloneIntelligenceCore {
   refinementStrategies: RefinementStrategiesService;
   proposalService: CandidateProposalService;
   adaptiveSearch: AdaptiveSearchService;
+  qualityGuidedOptimizer: QualityGuidedOptimizerService;
+  processPhysicsModel: ProcessPhysicsModelService;
+  compositionalReasoningV4: CompositionalReasoningV4Service;
+  vpqeUpperEnvelope: VirtualPrintQualityService;
+  vpqeFullSurface: FullSurfaceQualityService;
+  vpqeSupportAnalyzer: DepositionSupportAnalyzerService;
   safetyGate: HardwareSafetyGateService;
   gcodeValidator: GcodeValidatorService;
   headlessSlicing: HeadlessSlicingService;
@@ -74,6 +86,12 @@ export function createStandaloneIntelligenceCore(): StandaloneIntelligenceCore {
     governance,
   );
   const adaptiveSearch = new AdaptiveSearchService(proposalService);
+  const qualityGuidedOptimizer = new QualityGuidedOptimizerService();
+  const processPhysicsModel = new ProcessPhysicsModelService();
+  const compositionalReasoningV4 = new CompositionalReasoningV4Service();
+  const vpqeUpperEnvelope = new VirtualPrintQualityService();
+  const vpqeFullSurface = new FullSurfaceQualityService();
+  const vpqeSupportAnalyzer = new DepositionSupportAnalyzerService();
   const headlessSlicing = new HeadlessSlicingService(
     geometry,
     safetyGate,
@@ -97,6 +115,12 @@ export function createStandaloneIntelligenceCore(): StandaloneIntelligenceCore {
     refinementStrategies,
     proposalService,
     adaptiveSearch,
+    qualityGuidedOptimizer,
+    processPhysicsModel,
+    compositionalReasoningV4,
+    vpqeUpperEnvelope,
+    vpqeFullSurface,
+    vpqeSupportAnalyzer,
     safetyGate,
     gcodeValidator,
     headlessSlicing,
@@ -105,10 +129,28 @@ export function createStandaloneIntelligenceCore(): StandaloneIntelligenceCore {
 }
 
 let globalActiveOrcaProcesses = 0;
+let loadedForceStopFn: (() => number) | null = null;
+let loadedActiveProcsFn:
+  | (() => Array<{ pid: number; workerSlot: number | null; startedAtMs: number }>)
+  | null = null;
 
 /** Returns exact number of OrcaSlicer child processes currently executing inside this worker process. */
 export function getActiveOrcaProcessCount(): number {
   return globalActiveOrcaProcesses;
+}
+
+/** Returns active OrcaSlicer child PIDs and worker slots for explicit per-worker RSS monitoring. */
+export function getActiveOrcaProcesses(): Array<{
+  pid: number;
+  workerSlot: number | null;
+  startedAtMs: number;
+}> {
+  return loadedActiveProcsFn ? loadedActiveProcsFn() : [];
+}
+
+/** Immediately terminates all active OrcaSlicer process groups (Force Stop). Zero orphan processes. */
+export function forceStopActiveOrcaProcesses(): number {
+  return loadedForceStopFn ? loadedForceStopFn() : 0;
 }
 
 /**
@@ -122,6 +164,7 @@ export class DirectOrcaCliAdapter implements SlicerExecutionAdapter {
     slicerBin?: string;
     threadsPerJob?: number;
     workerSlot?: number;
+    cpuAffinityList?: string | null;
     timeoutMs?: number;
     workRoot?: string;
   };
@@ -129,7 +172,17 @@ export class DirectOrcaCliAdapter implements SlicerExecutionAdapter {
     | ((
         payload: Record<string, unknown>,
         overrides?: Record<string, unknown>,
-      ) => Promise<{ filename: string; gcodeText: string; stats: unknown }>)
+      ) => Promise<{
+        filename: string;
+        gcodeText: string;
+        stats: unknown;
+        timings?: {
+          orcaPrepMs: number;
+          orcaExecMs: number;
+          gcodePostMs: number;
+          centeredStlCacheHit: boolean;
+        };
+      }>)
     | null = null;
 
   constructor(opts?: {
@@ -161,9 +214,15 @@ export class DirectOrcaCliAdapter implements SlicerExecutionAdapter {
   }
 
   /** Safe-boundary runtime adjustment (affects ONLY subsequent Orca invocations, never kills active jobs). */
-  updateRuntimeOverrides(patch: { threadsPerJob?: number; workerSlot?: number; timeoutMs?: number }): void {
+  updateRuntimeOverrides(patch: {
+    threadsPerJob?: number;
+    workerSlot?: number;
+    cpuAffinityList?: string | null;
+    timeoutMs?: number;
+  }): void {
     if (patch.threadsPerJob !== undefined) this.runtimeOverrides.threadsPerJob = patch.threadsPerJob;
     if (patch.workerSlot !== undefined) this.runtimeOverrides.workerSlot = patch.workerSlot;
+    if (patch.cpuAffinityList !== undefined) this.runtimeOverrides.cpuAffinityList = patch.cpuAffinityList;
     if (patch.timeoutMs !== undefined) this.runtimeOverrides.timeoutMs = patch.timeoutMs;
   }
 
@@ -180,25 +239,45 @@ export class DirectOrcaCliAdapter implements SlicerExecutionAdapter {
     try {
       if (!this.loadedRunner) {
         // Dynamic ESM import preserved cleanly under TypeScript CJS compilation
-        const dynamicImport = new Function('spec', 'return import(spec)') as (
-          spec: string,
-        ) => Promise<{ runSliceJob: DirectOrcaCliAdapter['loadedRunner'] }>;
+        const dynamicImport = new Function('spec', 'return import(spec)') as (spec: string) => Promise<{
+          runSliceJob: DirectOrcaCliAdapter['loadedRunner'];
+          forceStopActiveSliceJobs?: () => number;
+          getActiveSliceProcesses?: () => Array<{
+            pid: number;
+            workerSlot: number | null;
+            startedAtMs: number;
+          }>;
+        }>;
         const mod = await dynamicImport(pathToFileURL(this.sliceRunnerModulePath).href);
         if (typeof mod.runSliceJob !== 'function') {
           throw new Error(`runSliceJob export not found in ${this.sliceRunnerModulePath}`);
         }
         this.loadedRunner = mod.runSliceJob;
+        if (typeof mod.forceStopActiveSliceJobs === 'function') {
+          loadedForceStopFn = mod.forceStopActiveSliceJobs;
+        }
+        if (typeof mod.getActiveSliceProcesses === 'function') {
+          loadedActiveProcsFn = mod.getActiveSliceProcesses;
+        }
       }
-      const payload = buildOrcaWorkerPayload(input);
+      const payload = buildOrcaWorkerPayload(input, { inProcessDirect: true });
       const res = await this.loadedRunner(payload, this.runtimeOverrides);
       if (!res?.gcodeText?.trim()) {
         return { ok: false, errorMessage: 'DirectOrcaCliAdapter returned empty G-code' };
       }
-      return { ok: true, gcodeText: res.gcodeText };
+      return { ok: true, gcodeText: res.gcodeText, timings: res.timings };
     } catch (err) {
+      const e = err as Error & { code?: string; forceStopped?: boolean };
+      if (e.forceStopped || e.code === 'FORCE_STOPPED' || e.message?.includes('FORCE_STOPPED')) {
+        return {
+          ok: false,
+          errorMessage: 'FORCE_STOPPED: Interrupted by Force Stop',
+          forceStopped: true,
+        };
+      }
       return {
         ok: false,
-        errorMessage: `DirectOrcaCliAdapter error: ${(err as Error).message}`,
+        errorMessage: `DirectOrcaCliAdapter error: ${e.message}`,
       };
     } finally {
       globalActiveOrcaProcesses = Math.max(0, globalActiveOrcaProcesses - 1);

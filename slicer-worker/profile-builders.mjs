@@ -567,6 +567,11 @@ const ORCA_ARRAY_KEYS = new Set([
   'wipe_distance',
   'z_hop',
   'z_hop_types',
+  // Process wipe/prime tower array keys
+  'wipe_tower_x',
+  'wipe_tower_y',
+  'flush_volumes_matrix',
+  'flush_volumes_vector',
   // Filament per-spool array keys (complete OrcaSlicer 2.3.0 parity)
   'filament_settings_id',
   'filament_vendor',
@@ -596,6 +601,13 @@ const ORCA_ARRAY_KEYS = new Set([
   'filament_end_gcode',
   'filament_long_retractions_when_cut',
   'filament_retraction_distances_when_cut',
+  'filament_retract_lift_above',
+  'filament_retract_lift_below',
+  'filament_retract_lift_enforce',
+  'filament_ironing_flow',
+  'filament_ironing_spacing',
+  'filament_ironing_inset',
+  'filament_ironing_speed',
   'nozzle_temperature',
   'nozzle_temperature_initial_layer',
   'nozzle_temperature_range_low',
@@ -749,13 +761,11 @@ export function buildOrcaProfiles(payload) {
     machine.gcode_flavor = 'marlin';
   }
   machine.thumbnails = isAnycubic || isBambu ? '260x260' : '144x144';
-  if (isFlashForge) {
-    machine.single_extruder_multi_material = '0';
-  } else if (isBambu) {
+  if (isBambu || ((isAnycubic || isFlashForge) && filamentCount > 1) || filamentCount > 1) {
     machine.single_extruder_multi_material = '1';
     machine.purge_in_prime_tower = '1';
     machine.enable_filament_ramming = '0';
-  } else if (isAnycubic && filamentCount > 1) {
+  } else if (isFlashForge) {
     machine.single_extruder_multi_material = '1';
   }
   if (!machine.before_layer_change_gcode || !/G92\s+E0/i.test(String(machine.before_layer_change_gcode))) {
@@ -811,11 +821,16 @@ export function buildOrcaProfiles(payload) {
     ].join('\n');
   } else if (isFlashForge && filamentCount > 1 && !machine.change_filament_gcode) {
     machine.change_filament_gcode = [
-      ';===== FLASHFORGE CREATOR 5 TOOLHEAD CHANGE =====',
+      ';===== FLASHFORGE IFS TOOLCHANGE =====',
       'M400',
       'G92 E0',
       'T[next_extruder]',
-      'M109 T[next_extruder] S[new_filament_temp]',
+      'M109 S[new_filament_temp]',
+      '{if flush_length > 1}',
+      '; FLUSH_START',
+      'G1 E{min(flush_length, 90)} F300',
+      '; FLUSH_END',
+      '{endif}',
       'G92 E0',
     ].join('\n');
   } else if (isAnycubic && filamentCount > 1 && !machine.change_filament_gcode) {
@@ -898,10 +913,7 @@ export function buildOrcaProfiles(payload) {
         0.4,
     ),
   );
-  if (isFlashForge && filamentCount > 1) {
-    const baseDia = String(activeNozzleDia);
-    machine.nozzle_diameter = Array(filamentCount).fill(baseDia);
-  }
+  machine.nozzle_diameter = [String(activeNozzleDia)];
   const scaledWidth = (factor) => String(Math.round(activeNozzleDia * factor * 100) / 100);
   if (!processMap.layer_height) processMap.layer_height = String(Number(s.layerHeightMm) || 0.2);
   if (!processMap.initial_layer_print_height) {
@@ -947,6 +959,15 @@ export function buildOrcaProfiles(payload) {
     processMap.enable_prime_tower = s.enablePrimeTower === false ? '0' : '1';
     processMap.prime_tower_width = String(Math.max(15, Math.min(80, Number(s.primeTowerWidthMm || 35))));
     processMap.prime_volume = String(Math.max(5, Math.min(100, Number(s.primeVolumeMm3 || 45))));
+    processMap.wipe_tower_no_sparse_layers = '0';
+    processMap.prime_tower_brim_width = '3';
+    processMap.wipe_tower_rotation_angle = '0';
+    if (s.primeTowerPos && Number.isFinite(Number(s.primeTowerPos.x)) && Number.isFinite(Number(s.primeTowerPos.y))) {
+      const towerBedX = Math.max(10, Math.min(vol.x - 10, vol.x / 2 + Number(s.primeTowerPos.x)));
+      const towerBedY = Math.max(10, Math.min(vol.y - 10, vol.y / 2 + Number(s.primeTowerPos.y)));
+      processMap.wipe_tower_x = [towerBedX.toFixed(2)];
+      processMap.wipe_tower_y = [towerBedY.toFixed(2)];
+    }
     if (s.flushIntoInfill) processMap.flush_into_infill = '1';
     if (s.flushIntoSupport !== false) processMap.flush_into_support = '1';
     if (
@@ -1018,8 +1039,14 @@ export function buildOrcaProfiles(payload) {
     const name = `web_filament_${idx + 1}`;
     const isSlotZero = idx === 0;
     const allowSlotZeroOverride = Boolean(pf.explicitOverride);
+    const slotProfile =
+      pf.profileValues && typeof pf.profileValues === 'object'
+        ? normalizeOrcaMap(pf.profileValues, {})
+        : null;
+    const slotFilMap = pf.profileValues && typeof pf.profileValues === 'object' ? pf.profileValues : {};
     const matName = String(
       (isSlotZero && !allowSlotZeroOverride && epFil.filament_type) ||
+        slotFilMap.filament_type ||
         pf.materialCode ||
         pf.material ||
         s.materialCode ||
@@ -1027,8 +1054,9 @@ export function buildOrcaProfiles(payload) {
     ).toUpperCase();
     const f = {
       ...baseFilament,
+      ...(slotProfile || {}),
       name,
-      filament_settings_id: [name],
+      filament_settings_id: [pf.presetName ? String(pf.presetName) : name],
       filament_colour: [String(pf.colorHex || '#1677ff')],
       filament_type: [matName],
     };
@@ -1087,14 +1115,15 @@ export function buildOrcaProfiles(payload) {
     }
     // Phase 11.2 Priority 2 #1: NEVER globally force enable_pressure_advance = '1' just because
     // pressure_advance > 0! Resolve strictly from explicit override, OEM filament profile, or calibration.
+    const rawSlotEnablePa = slotFilMap.enable_pressure_advance ?? epFil.enable_pressure_advance;
     const explicitEnablePa =
       pf.enablePressureAdvance !== undefined
         ? Boolean(pf.enablePressureAdvance)
-        : epFil.enable_pressure_advance !== undefined
-          ? epFil.enable_pressure_advance === true ||
-            epFil.enable_pressure_advance === 1 ||
-            epFil.enable_pressure_advance === '1' ||
-            String(epFil.enable_pressure_advance).toLowerCase() === 'true'
+        : rawSlotEnablePa !== undefined
+          ? rawSlotEnablePa === true ||
+            rawSlotEnablePa === 1 ||
+            rawSlotEnablePa === '1' ||
+            String(rawSlotEnablePa).toLowerCase() === 'true'
           : null;
 
     if (

@@ -139,6 +139,8 @@ export interface PhysicalPrintReferenceRecord {
 }
 
 export interface VirtualExperimentReferenceRecord {
+  lifecycleStatus?: string;
+  provenanceVerified?: boolean;
   id: string;
   modelHash: string;
   modelFamily: string;
@@ -965,7 +967,7 @@ export class AdvancedRagService {
       }
       // HARD COMPLETENESS GUARD (Phase 11.2 Final Gate — Section 1):
       // Never retrieve experiments missing critical metrics or marked ragEligible=false!
-      if (rec.ragEligible === false || rec.measurementComplete === false) {
+      if (rec.ragEligible !== true || rec.measurementComplete !== true || rec.provenanceVerified !== true || rec.lifecycleStatus !== 'effective') {
         incompleteExcludedCount++;
         continue;
       }

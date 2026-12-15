@@ -5,6 +5,11 @@ import * as readline from 'readline';
 import * as zlib from 'zlib';
 import { type ParsedGcodeMetadata, parseGcodeConfigMetadata } from '../../print-config/gcode-analyzer.util';
 import { parseMaterialClassification } from '../context/print-context';
+import {
+  type CommandedProcessStateSummary,
+  ProcessStateStreamingAccumulator,
+  type SeparatedToolpathIdentities,
+} from './process-state-extractor';
 
 /**
  * Canonical Full-Resolution Streaming G-code Measurement Engine (Master Plan V2 — Phase 4).
@@ -20,7 +25,7 @@ import { parseMaterialClassification } from '../context/print-context';
  *  - Explicit provenance tags distinguishing measured G-code vs Orca metadata vs motion model vs unknown.
  */
 
-export const CANONICAL_MEASUREMENT_ANALYZER_VERSION = '2.0.0';
+export const CANONICAL_MEASUREMENT_ANALYZER_VERSION = '2.0.2';
 
 export type MetricProvenanceTag =
   | 'measured_from_stl'
@@ -179,6 +184,10 @@ export interface ToolpathFeatureVector {
     purge: Bounds3D;
     completeToolpath: Bounds3D;
   };
+  /** Phase 13 V4 additive process-state observation & identity separation (does not alter canonical 2.0.2 metrics). */
+  processStateVersion?: string;
+  identities?: SeparatedToolpathIdentities;
+  processState?: CommandedProcessStateSummary;
   provenance: Record<string, MetricProvenanceTag>;
   uncertaintyNotes: string[];
 }
@@ -354,6 +363,58 @@ class FixedHistogram {
  * Phase 11.2 Priority 2 #5: Computes exact 2D/3D arc length for partial, full-circle,
  * multi-turn (`P` parameter), and helical (`dZ != 0`) G2/G3 moves.
  */
+/**
+ * Expands a 3D bounding box with exact XY cardinal extrema (0°, 90°, 180°, 270°)
+ * swept by an XY G2/G3 arc (including full circles and helical Z).
+ */
+export function expandArcCardinalBounds(
+  b: MutableBounds,
+  x0: number,
+  y0: number,
+  z0: number,
+  x1: number,
+  y1: number,
+  z1: number,
+  iOff: number,
+  jOff: number,
+  isCw: boolean,
+  isFullCircle: boolean,
+): void {
+  expandBounds(b, x0, y0, z0, x1, y1, z1);
+  const r = Math.hypot(iOff, jOff);
+  if (r <= 1e-6) return;
+  const cx = x0 + iOff;
+  const cy = y0 + jOff;
+  const zMin = Math.min(z0, z1);
+  const zMax = Math.max(z0, z1);
+
+  if (isFullCircle) {
+    expandBounds(b, cx - r, cy - r, zMin, cx + r, cy + r, zMax);
+    return;
+  }
+
+  const TWO_PI = Math.PI * 2;
+  const norm = (a: number) => ((a % TWO_PI) + TWO_PI) % TWO_PI;
+  const a0 = norm(Math.atan2(y0 - cy, x0 - cx));
+  const a1 = norm(Math.atan2(y1 - cy, x1 - cx));
+  const sweep = isCw ? norm(a0 - a1) : norm(a1 - a0);
+  if (sweep <= 1e-9) return;
+
+  const cardinals: Array<[number, number, number]> = [
+    [0, cx + r, cy],
+    [Math.PI / 2, cx, cy + r],
+    [Math.PI, cx - r, cy],
+    [(3 * Math.PI) / 2, cx, cy - r],
+  ];
+  for (const [ang, px, py] of cardinals) {
+    const delta = isCw ? norm(a0 - ang) : norm(ang - a0);
+    if (delta > 1e-9 && delta < sweep - 1e-9) {
+      const zAt = z0 + (z1 - z0) * (delta / sweep);
+      expandBounds(b, px, py, zAt, px, py, zAt);
+    }
+  }
+}
+
 export function computeArcLengthMm(
   x0: number,
   y0: number,
@@ -614,6 +675,7 @@ export class CanonicalGcodeMeasurementService {
   }) {
     const { metadata, densityGcm3, diameterMm, densitySource, ioMode, startedAtMs: t0 } = cfg;
     const normalizedToolpathHasher = createHash('sha256');
+    const processStateAcc = new ProcessStateStreamingAccumulator();
 
     const filamentAreaMm2 = Math.PI * (diameterMm / 2) * (diameterMm / 2);
     const gramsPerMm = filamentAreaMm2 * (densityGcm3 / 1000);
@@ -651,7 +713,11 @@ export class CanonicalGcodeMeasurementService {
     let x = 0;
     let y = 0;
     let z = 0;
+    let offsetX = 0;
+    let offsetY = 0;
+    let offsetZ = 0;
     let e = 0;
+    let retractDebt = 0;
     let feedMmS = 60;
     let currentRoleId = 13; // Default untyped = Other/Purge (NEVER Gap infill!)
     let absPos = true;
@@ -753,6 +819,8 @@ export class CanonicalGcodeMeasurementService {
               accelCount++;
             }
           }
+        } else {
+          processStateAcc.observeNonMotionCommand(raw.toUpperCase());
         }
         return;
       }
@@ -767,6 +835,8 @@ export class CanonicalGcodeMeasurementService {
               accelCount++;
             }
           }
+        } else {
+          processStateAcc.observeNonMotionCommand(raw.toUpperCase());
         }
         return;
       }
@@ -784,8 +854,19 @@ export class CanonicalGcodeMeasurementService {
         return;
       }
       if (cmd === 'G92') {
+        const mX = /\bX([-+]?\d*\.?\d+)/i.exec(raw);
+        const mY = /\bY([-+]?\d*\.?\d+)/i.exec(raw);
+        const mZ = /\bZ([-+]?\d*\.?\d+)/i.exec(raw);
         const mE = /\bE([-+]?\d*\.?\d+)/i.exec(raw);
+        if (mX) offsetX = x - Number(mX[1]);
+        if (mY) offsetY = y - Number(mY[1]);
+        if (mZ) offsetZ = z - Number(mZ[1]);
         if (mE) e = Number(mE[1]);
+        return;
+      }
+
+      if (cmd === 'G10' || cmd === 'G11') {
+        processStateAcc.observeNonMotionCommand(cmd);
         return;
       }
 
@@ -815,10 +896,10 @@ export class CanonicalGcodeMeasurementService {
         if (tokEnd > pos + 1) {
           const val = Number(raw.slice(pos + 1, tokEnd));
           if (Number.isFinite(val)) {
-            if (ch === 88 || ch === 120) nx = absPos ? val : x + val;
-            else if (ch === 89 || ch === 121) ny = absPos ? val : y + val;
+            if (ch === 88 || ch === 120) nx = absPos ? val + offsetX : x + val;
+            else if (ch === 89 || ch === 121) ny = absPos ? val + offsetY : y + val;
             else if (ch === 90 || ch === 122) {
-              nz = absPos ? val : z + val;
+              nz = absPos ? val + offsetZ : z + val;
               hasZ = true;
             } else if (ch === 69 || ch === 101) {
               ne = absE ? val : e + val;
@@ -838,12 +919,19 @@ export class CanonicalGcodeMeasurementService {
       }
 
       const dE = hasE ? ne - e : 0;
+      let depositedE = 0;
+      if (dE < 0) {
+        retractDebt -= dE;
+      } else if (dE > 0) {
+        depositedE = Math.max(0, dE - retractDebt);
+        retractDebt = Math.max(0, retractDebt - dE);
+      }
       const movedXY = nx !== x || ny !== y;
       const dZ = nz - z;
       const arcRadius = isArc ? Math.hypot(iOff, jOff) : 0;
       const isFullCircleArc = isArc && !movedXY && arcRadius > 1e-6;
       const isHelicalArc = isArc && Math.abs(dZ) > 1e-5 && (movedXY || arcRadius > 1e-6);
-      const hasPathMotion = movedXY || isFullCircleArc;
+      const hasPathMotion = movedXY || dZ !== 0 || isFullCircleArc;
 
       if (isArc) {
         arcMoveCount++;
@@ -877,10 +965,10 @@ export class CanonicalGcodeMeasurementService {
         }
       }
 
-      const extruding = hasE && dE > 1e-6 && hasPathMotion;
+      const extruding = hasE && depositedE > 1e-6 && hasPathMotion;
       const distMm = isArc
         ? computeArcLengthMm(x, y, nx, ny, iOff, jOff, cmd === 'G2', pTurns, dZ)
-        : Math.hypot(nx - x, ny - y, Math.abs(dZ) > 1e-5 && movedXY ? dZ : 0);
+        : Math.hypot(nx - x, ny - y, dZ);
 
       if (extruding) {
         isRetracted = false;
@@ -898,26 +986,38 @@ export class CanonicalGcodeMeasurementService {
           layerState.current.zMm = round3(nz);
         }
 
-        const dtSec = distMm / Math.max(1, feedMmS);
-        const flowMm3S = Math.min(50, (dE * filamentAreaMm2) / Math.max(0.0005, dtSec));
+        // Moving unretraction parity with DepositionReader: only the post-debt fraction deposits material.
+        const depositedFraction = dE > 1e-9 && depositedE < dE ? depositedE / dE : 1;
+        const depositedDistMm = distMm * depositedFraction;
+        const dtSec = depositedDistMm / Math.max(1, feedMmS);
+        const flowMm3S = Math.min(50, (depositedE * filamentAreaMm2) / Math.max(0.0005, dtSec));
 
-        extrusionDistanceMm += distMm;
+        extrusionDistanceMm += depositedDistMm;
         extrusionTimeSec += dtSec;
+        if (depositedFraction < 1) {
+          const unretractDistMm = distMm - depositedDistMm;
+          travelDistanceMm += unretractDistMm;
+          travelTimeSec += unretractDistMm / Math.max(1, feedMmS);
+        }
         totalExtrusionSegments++;
-        if (distMm < 1.0) shortSegmentsUnder1Mm++;
+        if (depositedDistMm < 1.0) shortSegmentsUnder1Mm++;
 
-        roleFilamentMm[currentRoleId] += dE;
+        roleFilamentMm[currentRoleId] += depositedE;
         roleSegments[currentRoleId]++;
         roleTimeSec[currentRoleId] += dtSec;
         roleSpeedHist[currentRoleId].add(feedMmS);
         roleFlowHist[currentRoleId].add(flowMm3S);
         globalFlowHist.add(flowMm3S);
 
-        // Bounds separation by feature class
-        expandBounds(allBounds, x, y, nz, nx, ny, nz);
+        // Bounds separation by feature class (including cardinal extrema for G2/G3 arcs!)
+        const expandMove = (b: MutableBounds) =>
+          isArc
+            ? expandArcCardinalBounds(b, x, y, z, nx, ny, nz, iOff, jOff, cmd === 'G2', isFullCircleArc)
+            : expandBounds(b, x, y, z, nx, ny, nz);
+        expandMove(allBounds);
         const curLyr = layerState.current;
         if (currentRoleId <= 9) {
-          expandBounds(objBounds, x, y, nz, nx, ny, nz);
+          expandMove(objBounds);
           if (curLyr) {
             curLyr.hasObject = true;
             curLyr.timeSec += dtSec;
@@ -925,19 +1025,19 @@ export class CanonicalGcodeMeasurementService {
           }
           prevWasOuterWall = currentRoleId === 0;
         } else if (currentRoleId === 10 || currentRoleId === 11) {
-          expandBounds(supBounds, x, y, nz, nx, ny, nz);
-          if (nz <= 0.45) expandBounds(supBaseBounds, x, y, nz, nx, ny, nz);
+          expandMove(supBounds);
+          if (Math.max(z, nz) <= 0.45) expandMove(supBaseBounds);
           if (curLyr) {
             curLyr.hasSupport = true;
             curLyr.timeSec += dtSec;
           }
           prevWasOuterWall = false;
         } else if (currentRoleId === 12) {
-          expandBounds(brimBounds, x, y, nz, nx, ny, nz);
+          expandMove(brimBounds);
           if (curLyr) curLyr.timeSec += dtSec;
           prevWasOuterWall = false;
         } else {
-          expandBounds(purgeBounds, x, y, nz, nx, ny, nz);
+          expandMove(purgeBounds);
           prevWasOuterWall = false;
         }
       } else if (hasPathMotion) {
@@ -956,6 +1056,24 @@ export class CanonicalGcodeMeasurementService {
           }
         }
       }
+
+      processStateAcc.observeMotion({
+        extruding,
+        hasE,
+        dE,
+        depositedE,
+        hasPathMotion,
+        nx,
+        ny,
+        nz,
+        dZ,
+        feedMmS,
+        roleId: currentRoleId,
+        inWipe,
+        dtSec: extruding
+          ? (distMm * (dE > 1e-9 && depositedE < dE ? depositedE / dE : 1)) / Math.max(1, feedMmS)
+          : distMm / Math.max(10, feedMmS),
+      });
 
       x = nx;
       y = ny;
@@ -1086,14 +1204,24 @@ export class CanonicalGcodeMeasurementService {
           ? round3(totalVolumeMm3 / (extrusionDistanceMm * medianLh))
           : null;
 
+      const fullToolpathHash = normalizedToolpathHasher.digest('hex');
+      const short6Ratio =
+        objectLayers.length > 1
+          ? round3(objectLayers.slice(1).filter((l) => l.timeSec < 6).length / (objectLayers.length - 1))
+          : 0;
+      const extractedProcess = processStateAcc.finalize(fullToolpathHash, perObjSec, short6Ratio);
+
       const result: ToolpathFeatureVector = {
         analyzerVersion: CANONICAL_MEASUREMENT_ANALYZER_VERSION,
         ioMode,
         gcodeSha256,
-        normalizedToolpathHash: normalizedToolpathHasher.digest('hex'),
+        normalizedToolpathHash: fullToolpathHash,
         cacheHit: false,
         parseDurationMs: Date.now() - t0,
         metadata,
+        processStateVersion: '1.0.0',
+        identities: extractedProcess.identities,
+        processState: extractedProcess.processState,
         layers: {
           totalLayerCount: layerRecords.length,
           objectLayerCount: objectLayers.length,

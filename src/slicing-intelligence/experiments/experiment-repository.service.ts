@@ -1,3 +1,4 @@
+import { hasCompatibleVpqeEvidence } from '../quality/vpqe-identity';
 import { Injectable, Optional } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
@@ -157,17 +158,11 @@ export class ExperimentRepositoryService {
             null,
           evaluationReport: evalJson,
         });
-        // Backward compatibility for pre-Phase-11.2 staging rows that lacked persisted timeAttribution:
-        // still enforce ALL 8 core metrics + block any explicitly ragEligible === false row!
-        const explicitRagBlocked = propJson.ragEligible === false;
-        const coreMetricsMissing = completeness.missingCriticalMetrics.filter((k) => k !== 'timeAttribution');
-        const ragEligible =
-          !explicitRagBlocked &&
-          completeness.applicable &&
-          coreMetricsMissing.length === 0 &&
-          completeness.invariantsFailed.length === 0 &&
-          r.datasetSplit === 'development' &&
-          r.physicalQcStatus === 'UNKNOWN';
+        const lifecycleStatus = String(propJson.lifecycleStatus ?? 'unverified');
+        const observedEngine = measJson?.metadata?.slicerName?.match(/^OrcaSlicer \d+\.\d+\.\d+/)?.[0];
+        const provenanceVerified = Boolean(observedEngine && observedEngine === r.engineVersion);
+        const effective = (r.effectiveConfigJson ?? {}) as Record<string, unknown>;
+        const ragEligible = completeness.ragEligible && propJson.ragEligible !== false && lifecycleStatus === 'effective' && provenanceVerified && hasCompatibleVpqeEvidence(r.optimizerVersion, effective.vpqeSummary);
         const filId = propJson.filamentProfileIdentity as Record<string, unknown> | undefined;
         return {
           id: r.id,
@@ -181,9 +176,11 @@ export class ExperimentRepositoryService {
           filamentProfileName: typeof filId?.profileName === 'string' ? filId.profileName : null,
           nozzleMm: Number(ctx.nozzle?.diameterMm ?? 0.4),
           ragEligible,
+          lifecycleStatus,
+          provenanceVerified,
           measurementComplete: completeness.complete,
           configSummary: reqCfg,
-          evaluationSummary: (evalJson ?? {}) as Record<string, unknown>,
+          evaluationSummary: { ...(evalJson ?? {}), v3Evaluation: effective.v3Evaluation ?? null, vpqeSummary: effective.vpqeSummary ?? null, outcomeClassification: propJson.outcomeClassification ?? null, physicalValidation: 'UNKNOWN' },
         };
       })
       .filter((rec) => rec.ragEligible);

@@ -341,6 +341,7 @@ describe('Phase 10.5 — Task 3, Task 5 (9 Contract Consistency Fixes) & Task 6 
     );
     rag.registerVirtualExperiments([
       {
+        ragEligible: true, measurementComplete: true, lifecycleStatus: 'effective', provenanceVerified: true,
         id: 've_dev',
         modelHash: 'h1',
         modelFamily: 'f1',
@@ -354,6 +355,7 @@ describe('Phase 10.5 — Task 3, Task 5 (9 Contract Consistency Fixes) & Task 6 
         evaluationSummary: {},
       },
       {
+        ragEligible: true, measurementComplete: true, lifecycleStatus: 'effective', provenanceVerified: true,
         id: 've_val',
         modelHash: 'h2',
         modelFamily: 'f2',
@@ -367,6 +369,7 @@ describe('Phase 10.5 — Task 3, Task 5 (9 Contract Consistency Fixes) & Task 6 
         evaluationSummary: {},
       },
       {
+        ragEligible: true, measurementComplete: true, lifecycleStatus: 'effective', provenanceVerified: true,
         id: 've_held',
         modelHash: 'h3',
         modelFamily: 'f3',

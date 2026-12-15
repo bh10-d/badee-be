@@ -373,6 +373,7 @@ export class CandidateEvaluationService {
 
     const seenReproKeyOwner = new Map<string, string>();
     const seenToolpathHashOwner = new Map<string, string>();
+    let observedBaselineExecHash: string | null = null;
     const entries: EvaluatedCandidateEntry[] = [];
 
     for (const c of input.candidates) {
@@ -428,6 +429,12 @@ export class CandidateEvaluationService {
       }
 
       const normHash = rec.measurementReport?.normalizedToolpathHash ?? null;
+      const execHash = rec.measurementReport?.identities?.fullExecutableToolpathHash ?? normHash;
+      if (c.archetype === 'baseline_replay' && execHash && !observedBaselineExecHash) {
+        observedBaselineExecHash = execHash;
+      }
+      const baselineCompareHash =
+        observedBaselineExecHash ?? input.baselineNormalizedToolpathHash ?? null;
       const physQc = rec.physicalQcStatus;
 
       // 1. True Safety Rejection (pre-slice Tier 1/2 block, explicit safety blocking issues, or post-slice Tier-3 fail)
@@ -513,16 +520,16 @@ export class CandidateEvaluationService {
         continue;
       }
 
-      // 4. Duplicate detection (same reproducibilityKey OR identical normalizedToolpathHash to an earlier candidate)
+      // 4. Duplicate detection (same reproducibilityKey OR identical executable toolpath identity to an earlier candidate)
       const dupRepro = seenReproKeyOwner.get(rec.reproducibilityKey) ?? null;
-      const dupHash = normHash ? (seenToolpathHashOwner.get(normHash) ?? null) : null;
+      const dupHash = execHash ? (seenToolpathHashOwner.get(execHash) ?? null) : null;
       if (dupRepro || dupHash) {
         const owner = dupRepro ?? dupHash!;
-        // If a non-baseline candidate produced the EXACT same toolpath as baseline, distinguish no_op vs duplicate
+        // If a non-baseline candidate produced the EXACT same executable G-code as baseline, distinguish no_op vs duplicate
         const isBaselineNoOp =
           c.archetype !== 'baseline_replay' &&
-          input.baselineNormalizedToolpathHash &&
-          normHash === input.baselineNormalizedToolpathHash;
+          baselineCompareHash &&
+          execHash === baselineCompareHash;
         if (isBaselineNoOp) {
           countsByLifecycleStatus.no_op++;
           entries.push({
@@ -532,7 +539,7 @@ export class CandidateEvaluationService {
             lifecycleStatus: 'no_op',
             countsAsUniqueExperiment: false,
             duplicateOfCandidateId: owner,
-            statusReason: `Requested patches produced identical normalizedToolpathHash (${normHash?.slice(0, 12)}) to baseline "${owner}"`,
+            statusReason: `Requested patches produced identical executable G-code (${execHash?.slice(0, 12)}) to baseline "${owner}"`,
             reproducibilityKey: rec.reproducibilityKey,
             normalizedToolpathHash: normHash,
             localRefinementVerification: c.localRefinementVerification ?? null,
@@ -567,12 +574,12 @@ export class CandidateEvaluationService {
         continue;
       }
 
-      // 5. Non-baseline candidate with zero toolpath delta vs supplied baseline hash -> no_op
+      // 5. Non-baseline candidate with zero executable G-code delta vs baseline -> no_op
       if (
         c.archetype !== 'baseline_replay' &&
-        input.baselineNormalizedToolpathHash &&
-        normHash &&
-        normHash === input.baselineNormalizedToolpathHash
+        baselineCompareHash &&
+        execHash &&
+        execHash === baselineCompareHash
       ) {
         countsByLifecycleStatus.no_op++;
         entries.push({
@@ -582,7 +589,7 @@ export class CandidateEvaluationService {
           lifecycleStatus: 'no_op',
           countsAsUniqueExperiment: false,
           duplicateOfCandidateId: null,
-          statusReason: `Normalized toolpath hash matches baseline (${normHash.slice(0, 12)}); zero effective G-code change`,
+          statusReason: `Executable toolpath identity matches baseline (${execHash.slice(0, 12)}); zero effective G-code change`,
           reproducibilityKey: rec.reproducibilityKey,
           normalizedToolpathHash: normHash,
           localRefinementVerification: c.localRefinementVerification ?? null,
@@ -597,7 +604,7 @@ export class CandidateEvaluationService {
 
       // 6. Valid, distinct, effective candidate!
       seenReproKeyOwner.set(rec.reproducibilityKey, c.candidateId);
-      if (normHash) seenToolpathHashOwner.set(normHash, c.candidateId);
+      if (execHash) seenToolpathHashOwner.set(execHash, c.candidateId);
       countsByLifecycleStatus.effective++;
       entries.push({
         candidateId: c.candidateId,

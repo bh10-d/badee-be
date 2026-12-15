@@ -1,3 +1,4 @@
+import { resolveRuntimeSelection, verifyRuntimeEngine, type RuntimeSelection } from './runtime-identity';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -9,6 +10,7 @@ import {
   probeRuntimeHardware,
   type RuntimeHardwareProfile,
 } from './auto-perf-tuner.service';
+import type { LabPerformanceProfileMode, UnifiedCpuBudgetTelemetry } from './cpu-resource-coordinator';
 import {
   ExperimentPlannerService,
   type ExperimentPlanRequest,
@@ -19,11 +21,15 @@ import {
   probeExistingCellProgress,
   type SchedulingPolicyMode,
 } from './experiment-planner.service';
+import type { VpqeAnalysisMode } from './gcode-postprocess-pool';
 import {
   GlobalWorkloadSchedulerService,
   type LiveWorkerSlotState,
+  type OptimizerMode,
   type PauseDrainProgress,
   type RuntimeProfilingReport,
+  type SchedulerControlSignal,
+  type V3LiveInsightsSnapshot,
   verifyAndRecoverLegacyWorkspace,
 } from './global-workload-scheduler.service';
 import {
@@ -33,7 +39,26 @@ import {
   type PerContextLiveSummary,
 } from './multi-context-matrix.service';
 import { DEFAULT_RETENTION_POLICY, OFFLINE_LAB_RUNNER_VERSION } from './offline-lab-contracts';
-import { getActiveOrcaProcessCount } from './shared-core-runtime';
+import {
+  ControlPlaneHealthMonitor,
+  captureScopedMemorySnapshot,
+  type DiskPressureReport,
+  type EventLoopDelayMetrics,
+  evaluateDiskPressure,
+  type FastWorkerHeartbeat,
+  type HeartbeatHealthMetrics,
+  type ScopedMemorySnapshot,
+} from './runtime-health.util';
+import {
+  type ExperimentSessionProgress,
+  type ExperimentSessionRecord,
+  OfflineLabSessionManager,
+} from './session-manager.service';
+import {
+  forceStopActiveOrcaProcesses,
+  getActiveOrcaProcessCount,
+  getActiveOrcaProcesses,
+} from './shared-core-runtime';
 
 /**
  * Air-Gapped Slicing Worker Daemon V2 (runs inside `slicer-worker` container with `network_mode: none`).
@@ -54,17 +79,19 @@ export interface WorkerCommandEnvelope {
   requestedAt: string;
   payload?: {
     configPath?: string;
+    runtimeSettings?: RuntimeSelection;
     applyRecommended?: boolean;
     exportMode?: 'MINIMAL' | 'SELECTIVE' | 'FULL';
     partial?: boolean;
     outputFilename?: string;
     baselineOnly?: boolean;
+    continuationOfSessionId?: string | null;
     planRequestOverride?: Partial<ExperimentPlanRequest>;
   };
 }
 
 export interface WorkerSignalState {
-  mode: 'run' | 'pause' | 'cancel';
+  mode: SchedulerControlSignal;
   updatedAt: string;
 }
 
@@ -75,9 +102,12 @@ export type WorkerDaemonState =
   | 'running'
   | 'pausing'
   | 'paused'
+  | 'stopping'
+  | 'stopped'
   | 'exporting'
   | 'completed'
   | 'cancelled'
+  | 'blocked'
   | 'error';
 
 export interface ExportProgressState {
@@ -131,10 +161,34 @@ export interface WorkerLiveStatus {
   pauseDrain: PauseDrainProgress;
   exportProgress: ExportProgressState;
   controller: AdaptiveControllerTelemetry | null;
+  /** Phase 11.5.1: Unified CPU budget, active leases, tail-mode & allocation telemetry */
+  cpuBudget?: UnifiedCpuBudgetTelemetry | null;
+  currentSession: ExperimentSessionRecord | null;
+  lifetimeWorkspace: {
+    totalAccumulatedExperiments: number;
+    effectiveExperiments: number;
+    ragEligibleExperiences: number;
+    historicalFailures: number;
+    sessionsCount: number;
+    workspaceStorageMb: number;
+  };
   lifecycleCounters: LifecycleCounterTotals;
   perContext: PerContextLiveSummary[];
   workspaceDiskMb: number;
   tempReclaimedMb: number;
+  /** Phase 11.5: Explicit-scope memory telemetry (daemon RSS, V8 heap, container cgroup, per-Orca RSS) */
+  memoryTelemetry?: ScopedMemorySnapshot;
+  /** Phase 11.5: Control-plane event-loop & heartbeat health metrics */
+  controlPlaneHealth?: {
+    eventLoop: EventLoopDelayMetrics;
+    heartbeat: HeartbeatHealthMetrics;
+    statusUpdatedAt: string;
+    lastProgressChangeAt: string | null;
+  };
+  /** Phase 11.5: Host/Docker mount disk pressure report (reports UNKNOWN if unmeasurable) */
+  diskPressure?: DiskPressureReport;
+  /** Phase 12: Live Intelligence Engine V3 quality findings, hypotheses & decision trace */
+  v3Insights?: V3LiveInsightsSnapshot | null;
   lastError: string | null;
   lastExport: {
     filename: string;
@@ -165,12 +219,23 @@ function readJsonSafe<T>(filePath: string): T | null {
   }
 }
 
+async function writeJsonAtomicAsync(filePath: string, data: unknown): Promise<void> {
+  const dir = path.dirname(filePath);
+  await fs.promises.mkdir(dir, { recursive: true });
+  const tmp = `${filePath}.tmp.${process.pid}.${Date.now()}.${Math.floor(Math.random() * 10000)}`;
+  await fs.promises.writeFile(tmp, JSON.stringify(data, null, 2), 'utf8');
+  await fs.promises.rename(tmp, filePath);
+}
+
 export function getControlPaths(workspaceDir: string) {
   const controlDir = path.join(workspaceDir, '.control');
   return {
     controlDir,
     commandPath: path.join(controlDir, 'command.json'),
     signalPath: path.join(controlDir, 'signal.json'),
+    perfModePath: path.join(controlDir, 'perf-mode.json'),
+    hostDiskStatusPath: path.join(controlDir, 'host-disk-status.json'),
+    heartbeatPath: path.join(controlDir, 'heartbeat.json'),
     liveStatusPath: path.join(controlDir, 'live-status.json'),
     eventsPath: path.join(controlDir, 'events.ndjson'),
   };
@@ -189,7 +254,9 @@ interface RawLabConfig {
   datasetSplitPolicy?: Record<string, number>;
   continueOnModelFailure?: boolean;
   searchStrategy?: Record<string, unknown>;
-  performanceMode?: 'auto' | 'manual';
+  performanceMode?: LabPerformanceProfileMode;
+  optimizerMode?: OptimizerMode;
+  vpqeMode?: VpqeAnalysisMode;
   debugLogging?: boolean;
   experimentPlan?: {
     purposeMode?: ExperimentPurposeMode;
@@ -222,6 +289,7 @@ interface RawLabConfig {
 }
 
 export class OfflineLabWorkerDaemon {
+  private verifiedEngine: Awaited<ReturnType<typeof verifyRuntimeEngine>> | null = null;
   private readonly workspaceDir: string;
   private readonly defaultConfigPath: string;
   private readonly resultsDir: string;
@@ -231,7 +299,22 @@ export class OfflineLabWorkerDaemon {
   private readonly planner: ExperimentPlannerService;
   private readonly scheduler: GlobalWorkloadSchedulerService;
   private readonly perfTuner: AutoPerformanceTunerService;
+  private readonly sessionManager: OfflineLabSessionManager;
   private readonly paths: ReturnType<typeof getControlPaths>;
+  private readonly slicerWorkDir: string;
+  private readonly healthMonitor = new ControlPlaneHealthMonitor(1500);
+  private readonly daemonStartedAtMs = Date.now();
+  private activeSessionId: string | null = null;
+  private activeSessionBaseProgress: ExperimentSessionProgress | null = null;
+  private activeSessionBaseRuntimeSec = 0;
+  private lastSessionPersistMs = 0;
+  private lastProgressChangeAt: string | null = null;
+  private lastCommittedAttemptsSeen = -1;
+  private lastDiskPressure: DiskPressureReport | null = null;
+  private lastDiskPressureCheckMs = 0;
+  private heartbeatInFlight = false;
+  private statusWriteInFlight = false;
+  private activeSessionNewAttempts = 0;
 
   private state: WorkerDaemonState = 'idle';
   private activeCommandId: string | null = null;
@@ -245,6 +328,9 @@ export class OfflineLabWorkerDaemon {
   private tempReclaimedBytesTotal = 0;
   private cachedWorkspaceDiskMb = 0;
   private lastDiskMeasureMs = 0;
+  private cachedLifecycleMetrics: ReturnType<typeof aggregateWorkspaceLifecycleMetrics> | null = null;
+  private cachedPlanProgress: WorkerLiveStatus['planProgress'] | null = null;
+  private lastDbMetricsRefreshMs = 0;
   private liveWorkers: LiveWorkerSlotState[] = [];
   private pauseDrain: PauseDrainProgress = {
     phase: 'none',
@@ -257,6 +343,8 @@ export class OfflineLabWorkerDaemon {
     updatedAt: new Date().toISOString(),
   };
   private controllerTelemetry: AdaptiveControllerTelemetry | null = null;
+  private cpuBudgetTelemetry: UnifiedCpuBudgetTelemetry | null = null;
+  private v3Insights: V3LiveInsightsSnapshot | null = null;
   private stopped = false;
 
   constructor(opts: { workspaceDir: string; configPath?: string; resultsDir?: string }) {
@@ -269,9 +357,118 @@ export class OfflineLabWorkerDaemon {
     this.planner = new ExperimentPlannerService(this.registry);
     this.scheduler = new GlobalWorkloadSchedulerService(this.registry, this.planner);
     this.perfTuner = new AutoPerformanceTunerService(this.registry);
+    this.slicerWorkDir = path.resolve(process.env.SLICER_WORK_DIR || path.join(os.tmpdir(), 'slicer-jobs'));
+    this.sessionManager = new OfflineLabSessionManager({
+      workspaceDir: this.workspaceDir,
+      hotDir: this.hotDir,
+      slicerWorkDir: this.slicerWorkDir,
+    });
     this.paths = getControlPaths(this.workspaceDir);
     fs.mkdirSync(this.paths.controlDir, { recursive: true });
     fs.mkdirSync(this.resultsDir, { recursive: true });
+  }
+
+  /**
+   * Cleans orphaned `job_*` temporary OrcaSlicer directories left behind by a prior crash/SIGKILL.
+   * Strictly ONLY runs on daemon startup when 0 OrcaSlicer processes are active; NEVER touches
+   * SQLite DBs, snapshots, models, results, or other containers.
+   */
+  private cleanupOrphanedTempJobsOnStartup(): void {
+    if (getActiveOrcaProcessCount() > 0 || !fs.existsSync(this.slicerWorkDir)) return;
+    let removedDirs = 0;
+    let reclaimedBytes = 0;
+    try {
+      for (const ent of fs.readdirSync(this.slicerWorkDir, { withFileTypes: true })) {
+        if (!ent.isDirectory() || !ent.name.startsWith('job_')) continue;
+        const full = path.join(this.slicerWorkDir, ent.name);
+        try {
+          const stack = [full];
+          while (stack.length > 0) {
+            const d = stack.pop()!;
+            for (const f of fs.readdirSync(d, { withFileTypes: true })) {
+              const p = path.join(d, f.name);
+              if (f.isDirectory()) stack.push(p);
+              else if (f.isFile()) {
+                try {
+                  reclaimedBytes += fs.statSync(p).size;
+                } catch {
+                  /* ignore */
+                }
+              }
+            }
+          }
+          fs.rmSync(full, { recursive: true, force: true });
+          removedDirs++;
+        } catch {
+          /* ignore */
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+    if (removedDirs > 0) {
+      this.tempReclaimedBytesTotal += reclaimedBytes;
+      this.logEvent(
+        'info',
+        'cleanup',
+        `Startup orphan cleanup removed ${removedDirs} stale slicer job dir(s) (${(reclaimedBytes / 1048576).toFixed(2)} MB reclaimed) from ${this.slicerWorkDir}.`,
+      );
+    }
+  }
+
+  private getDiskPressureSnapshot(force = false): DiskPressureReport {
+    const nowMs = Date.now();
+    if (!force && this.lastDiskPressure && nowMs - this.lastDiskPressureCheckMs < 10_000) {
+      return this.lastDiskPressure;
+    }
+    const targets: Array<{ label: string; targetPath: string }> = [
+      { label: 'workspace', targetPath: this.workspaceDir },
+      { label: 'slicer_tmp', targetPath: this.slicerWorkDir },
+      { label: 'results', targetPath: this.resultsDir },
+    ];
+    if (this.hotDir) {
+      targets.push({ label: 'hot_sqlite', targetPath: this.hotDir });
+    }
+    this.lastDiskPressure = evaluateDiskPressure(targets, {
+      hostDiskStatusPath: this.paths.hostDiskStatusPath,
+    });
+    this.lastDiskPressureCheckMs = nowMs;
+    return this.lastDiskPressure;
+  }
+
+  /**
+   * Lightweight, non-blocking async heartbeat written every 1.5s to `.control/heartbeat.json`.
+   * Performs ZERO SQLite opens and ZERO directory walks so heavy slicing / 9p bind-mount I/O
+   * never causes false "Worker Offline" status!
+   */
+  private async writeFastHeartbeat(): Promise<void> {
+    if (this.heartbeatInFlight) return;
+    this.heartbeatInFlight = true;
+    try {
+      this.healthMonitor.recordHeartbeatTick();
+      const mem = process.memoryUsage();
+      const disk = this.lastDiskPressure ?? this.getDiskPressureSnapshot(false);
+      const hb: FastWorkerHeartbeat = {
+        schemaVersion: '1.0.0',
+        pid: process.pid,
+        state: this.state,
+        heartbeatAt: new Date().toISOString(),
+        uptimeSec: Math.round((Date.now() - this.daemonStartedAtMs) / 1000),
+        activeWorkerCount: this.liveWorkers.filter((w) => w.active).length,
+        activeOrcaProcesses: getActiveOrcaProcessCount(),
+        eventLoop: this.healthMonitor.getEventLoopMetrics(),
+        heartbeatHealth: this.healthMonitor.getHeartbeatHealth(),
+        daemonRssMb: Math.round((mem.rss / 1048576) * 10) / 10,
+        v8HeapUsedMb: Math.round((mem.heapUsed / 1048576) * 10) / 10,
+        containerMemoryCurrentMb: captureScopedMemorySnapshot().containerMemoryCurrentMb,
+        diskPressureStatus: disk.overallStatus,
+      };
+      await writeJsonAtomicAsync(this.paths.heartbeatPath, hb);
+    } catch {
+      /* ignore transient bind-mount rename error */
+    } finally {
+      this.heartbeatInFlight = false;
+    }
   }
 
   private logEvent(level: 'info' | 'warn' | 'error', source: string, message: string): void {
@@ -297,9 +494,16 @@ export class OfflineLabWorkerDaemon {
     process.stdout.write(`[worker-daemon][${level}] ${message}\n`);
   }
 
-  private readSignalMode(): 'run' | 'pause' | 'cancel' {
+  private readSignalMode(): SchedulerControlSignal {
     const sig = readJsonSafe<WorkerSignalState>(this.paths.signalPath);
-    if (sig?.mode === 'pause' || sig?.mode === 'cancel') return sig.mode;
+    if (
+      sig?.mode === 'pause' ||
+      sig?.mode === 'stop_graceful' ||
+      sig?.mode === 'stop_force' ||
+      sig?.mode === 'cancel'
+    ) {
+      return sig.mode;
+    }
     return 'run';
   }
 
@@ -336,6 +540,7 @@ export class OfflineLabWorkerDaemon {
         : (mCfg.massBatchGuardrails?.globalMaxSlicingAttempts ?? null);
 
     return {
+      runtimeSettings: resolveRuntimeSelection(rawCfg),
       modelsDirectory: rawCfg.modelsDirectory ?? '/data/models',
       workspaceDir: this.workspaceDir,
       globalSplitManifestPath: splitPath,
@@ -417,23 +622,49 @@ export class OfflineLabWorkerDaemon {
     };
   }
 
-  private writeStatusSnapshot(): void {
+  private writeStatusSnapshot(forceRefreshMetrics = false): void {
     const hw = probeRuntimeHardware();
     const nonLoopback = Object.keys(os.networkInterfaces()).filter((n) => n !== 'lo');
-    const shouldWalkDisk = Date.now() - this.lastDiskMeasureMs >= 30_000;
-    const metrics = aggregateWorkspaceLifecycleMetrics(this.workspaceDir, {
-      skipDiskWalk: !shouldWalkDisk,
-      hotContextsRoot: this.hotDir,
-    });
-    if (shouldWalkDisk && metrics.workspaceDiskBytes >= 0) {
-      this.cachedWorkspaceDiskMb = Math.round((metrics.workspaceDiskBytes / 1048576) * 100) / 100;
-      this.lastDiskMeasureMs = Date.now();
+    const nowMs = Date.now();
+    const shouldWalkDisk = nowMs - this.lastDiskMeasureMs >= 30_000;
+    const isActiveRun = this.state === 'running' || this.state === 'pausing' || this.state === 'stopping';
+    // Phase 11.5 P0: Throttle synchronous 29-DB SQLite scans during active runs (every 12s instead of 3s)
+    // so main event loop stays responsive while live session/progress counters update in real time!
+    const dbRefreshIntervalMs = isActiveRun ? 12_000 : 3_000;
+    const shouldRefreshDb =
+      forceRefreshMetrics ||
+      !this.cachedLifecycleMetrics ||
+      !this.cachedPlanProgress ||
+      shouldWalkDisk ||
+      nowMs - this.lastDbMetricsRefreshMs >= dbRefreshIntervalMs;
+
+    if (shouldRefreshDb) {
+      this.cachedLifecycleMetrics = aggregateWorkspaceLifecycleMetrics(this.workspaceDir, {
+        skipDiskWalk: !shouldWalkDisk,
+        hotContextsRoot: this.hotDir,
+      });
+      this.cachedPlanProgress = this.computePlanProgressSummary();
+      this.lastDbMetricsRefreshMs = nowMs;
+      if (shouldWalkDisk && this.cachedLifecycleMetrics.workspaceDiskBytes >= 0) {
+        this.cachedWorkspaceDiskMb =
+          Math.round((this.cachedLifecycleMetrics.workspaceDiskBytes / 1048576) * 100) / 100;
+        this.lastDiskMeasureMs = nowMs;
+      }
     }
+    const metrics = this.cachedLifecycleMetrics!;
+    const planProgress = this.cachedPlanProgress!;
 
     const planSnap = readJsonSafe<ImmutablePlanSnapshot>(
       path.join(this.workspaceDir, 'active-plan-snapshot.json'),
     );
-    const committed = metrics.totals.totalAttempts;
+    const committed = Math.max(
+      metrics.totals.totalAttempts,
+      isActiveRun ? this.runStartCommitted + this.activeSessionNewAttempts : 0,
+    );
+    if (committed !== this.lastCommittedAttemptsSeen) {
+      this.lastCommittedAttemptsSeen = committed;
+      this.lastProgressChangeAt = new Date().toISOString();
+    }
     const effectiveTarget =
       this.runTargetAttempts > 0
         ? this.runTargetAttempts
@@ -469,10 +700,27 @@ export class OfflineLabWorkerDaemon {
     const progressPct =
       effectiveTarget > 0 ? Math.min(100, Math.round((committed / effectiveTarget) * 1000) / 10) : 0;
 
+    const orcaProcs = getActiveOrcaProcesses();
+    const memTelemetry = captureScopedMemorySnapshot({
+      orcaPids: orcaProcs.map((p) => p.pid),
+    });
+    const diskPressure = this.getDiskPressureSnapshot(false);
+    const liveCurrentSession = this.sessionManager.getCurrentSession();
+    if (
+      liveCurrentSession &&
+      this.activeSessionId &&
+      liveCurrentSession.sessionId === this.activeSessionId &&
+      isActiveRun &&
+      this.runStartedAtMs !== null
+    ) {
+      liveCurrentSession.totalRuntimeSec =
+        Math.round((this.activeSessionBaseRuntimeSec + elapsedSec) * 10) / 10;
+    }
+
     const status: WorkerLiveStatus = {
       schemaVersion: '2.0.0',
       runnerVersion: OFFLINE_LAB_RUNNER_VERSION,
-      engineVersion: 'OrcaSlicer 2.3.0',
+      engineVersion: this.verifiedEngine?.engineVersion ?? 'unverified',
       registryDigest: this.registry.getRegistryDigest(),
       workerState: this.state,
       workerPid: process.pid,
@@ -497,21 +745,49 @@ export class OfflineLabWorkerDaemon {
         actualOrcaPerMin,
         etaSec,
       },
-      planProgress: this.computePlanProgressSummary(),
+      planProgress,
       workers: this.liveWorkers,
       activeWorkerCount: this.liveWorkers.filter((w) => w.active).length,
       activeOrcaProcesses: getActiveOrcaProcessCount(),
       pauseDrain: this.pauseDrain,
       exportProgress: this.exportProgress,
       controller: this.controllerTelemetry,
+      cpuBudget: this.cpuBudgetTelemetry,
+      currentSession: liveCurrentSession,
+      lifetimeWorkspace: {
+        totalAccumulatedExperiments: metrics.totals.totalAttempts,
+        effectiveExperiments: metrics.totals.effective,
+        ragEligibleExperiences: metrics.totals.ragEligible ?? 0,
+        historicalFailures: metrics.totals.slice_failure + metrics.totals.safety_rejected,
+        sessionsCount: this.sessionManager.listSessions().length,
+        workspaceStorageMb: this.cachedWorkspaceDiskMb,
+      },
       lifecycleCounters: metrics.totals,
       perContext: metrics.perContext,
       workspaceDiskMb: this.cachedWorkspaceDiskMb,
       tempReclaimedMb: Math.round((this.tempReclaimedBytesTotal / 1048576) * 100) / 100,
+      memoryTelemetry: memTelemetry,
+      controlPlaneHealth: {
+        eventLoop: this.healthMonitor.getEventLoopMetrics(),
+        heartbeat: this.healthMonitor.getHeartbeatHealth(),
+        statusUpdatedAt: new Date().toISOString(),
+        lastProgressChangeAt: this.lastProgressChangeAt,
+      },
+      diskPressure,
+      v3Insights: this.v3Insights,
       lastError: this.lastError,
       lastExport: this.lastExport,
     };
-    writeJsonAtomic(this.paths.liveStatusPath, status);
+    if (forceRefreshMetrics || !isActiveRun) {
+      writeJsonAtomic(this.paths.liveStatusPath, status);
+    } else if (!this.statusWriteInFlight) {
+      this.statusWriteInFlight = true;
+      void writeJsonAtomicAsync(this.paths.liveStatusPath, status)
+        .catch(() => {})
+        .finally(() => {
+          this.statusWriteInFlight = false;
+        });
+    }
   }
 
   private loadExecutionConfig(overridePath?: string): RawLabConfig {
@@ -523,10 +799,15 @@ export class OfflineLabWorkerDaemon {
   }
 
   private async handleCommand(cmd: WorkerCommandEnvelope): Promise<void> {
+    const ackMs = this.healthMonitor.recordCommandAck(cmd.requestedAt);
     this.activeCommandId = cmd.id;
     this.activeAction = cmd.action;
     this.lastError = null;
-    this.logEvent('info', 'daemon', `Accepted command ${cmd.id}: action=${cmd.action}`);
+    this.logEvent(
+      'info',
+      'daemon',
+      `Accepted command ${cmd.id}: action=${cmd.action} (ackLatency=${ackMs}ms)`,
+    );
 
     try {
       if (cmd.action === 'scan') {
@@ -637,30 +918,65 @@ export class OfflineLabWorkerDaemon {
           updatedAt: new Date().toISOString(),
         };
         const rawCfg = this.loadExecutionConfig(cmd.payload?.configPath);
+        const requested = resolveRuntimeSelection(cmd.payload?.runtimeSettings ?? rawCfg);
+        const runtimeSettings = { ...requested, ...await verifyRuntimeEngine() };
+        if (cmd.action === 'resume') {
+          const previous = this.sessionManager.loadStore();
+          const pinned = previous.sessions.find(s => s.sessionId === (this.activeSessionId ?? previous.activeSessionId))?.runtimeSettings;
+          if (!pinned) throw new Error('SESSION_RUNTIME_UNVERIFIED: legacy session has no pinned runtime settings; start a new session');
+          if (JSON.stringify(pinned) !== JSON.stringify(runtimeSettings)) throw new Error('SESSION_RUNTIME_MISMATCH: restore the pinned optimizer, VPQE and engine before resume');
+        }
         const mCfg = rawCfg.multiContextMatrix ?? {};
         const guardrails = mCfg.massBatchGuardrails ?? {};
 
-        // On resume, reuse pinned active-plan-snapshot.json if present so batch remains 100% reproducible!
-        const existingSnap =
-          cmd.action === 'resume'
-            ? readJsonSafe<ImmutablePlanSnapshot>(path.join(this.workspaceDir, 'active-plan-snapshot.json'))
-            : null;
-        const planReq = this.buildPlanRequestFromConfig(
-          rawCfg,
-          existingSnap
-            ? {
-                purposeMode: existingSnap.purposeMode,
-                selectionMode: 'manual',
-                manualModelHashes: existingSnap.selectedModelHashes,
-                selectionSeed: existingSnap.selectionSeed,
-                optimizationPreset: existingSnap.optimizationPreset,
-                customCandidateBudget: existingSnap.candidateBudgetCeiling,
-                schedulingPolicy: existingSnap.schedulingPolicy,
-                baselineOnly: existingSnap.baselineOnly,
-                globalMaxAttemptsOverride: existingSnap.globalMaxAttemptsOverride,
-              }
-            : cmd.payload?.planRequestOverride,
-        );
+        // On resume, reuse pinned active-plan-snapshot.json ONLY if current session is paused (NEVER stopped!)
+        let sessionRecord: ExperimentSessionRecord;
+        let planReq: ExperimentPlanRequest;
+        if (cmd.action === 'resume') {
+          sessionRecord = this.sessionManager.resumeExistingSession(this.activeSessionId);
+          const snap =
+            sessionRecord.immutablePlan ??
+            readJsonSafe<ImmutablePlanSnapshot>(path.join(this.workspaceDir, 'active-plan-snapshot.json'));
+          planReq = this.buildPlanRequestFromConfig(
+            rawCfg,
+            snap
+              ? {
+                  purposeMode: snap.purposeMode,
+                  selectionMode: 'manual',
+                  manualModelHashes: snap.selectedModelHashes,
+                  selectionSeed: snap.selectionSeed,
+                  optimizationPreset: snap.optimizationPreset,
+                  customCandidateBudget: snap.candidateBudgetCeiling,
+                  schedulingPolicy: snap.schedulingPolicy,
+                  baselineOnly: snap.baselineOnly,
+                  globalMaxAttemptsOverride: snap.globalMaxAttemptsOverride,
+                }
+              : cmd.payload?.planRequestOverride,
+          );
+          if (snap) {
+            planReq.printerIds = undefined;
+            planReq.nozzlesMm = undefined;
+            planReq.materials = undefined;
+            planReq.excludedContextIds = this.registry.listContexts().filter(c => !snap.selectedContextIds.includes(c.contextId)).map(c => c.contextId);
+            planReq.runtimeSettings = runtimeSettings;
+          }
+        } else {
+          planReq = this.buildPlanRequestFromConfig(rawCfg, cmd.payload?.planRequestOverride);
+          planReq.runtimeSettings = runtimeSettings;
+          const builtForSession = this.planner.buildExperimentPlan(planReq);
+          sessionRecord = this.sessionManager.createNewSession({
+            immutablePlan: builtForSession.snapshot,
+            runtimeSettings,
+            selectedModelLabels: builtForSession.plan.selectionSummary.selectedModels.map((m) => m.filename),
+            reusedExperiments: builtForSession.plan.executionBudget.reusableCommittedExperiments,
+            continuationOfSessionId: cmd.payload?.continuationOfSessionId ?? null,
+          });
+        }
+        this.activeSessionId = sessionRecord.sessionId;
+        this.activeSessionBaseProgress = { ...sessionRecord.progress };
+        this.activeSessionBaseRuntimeSec = sessionRecord.totalRuntimeSec ?? 0;
+        this.lastSessionPersistMs = 0;
+        this.activeSessionNewAttempts = 0;
 
         const preMetrics = aggregateWorkspaceLifecycleMetrics(this.workspaceDir, {
           skipDiskWalk: true,
@@ -669,12 +985,14 @@ export class OfflineLabWorkerDaemon {
         this.runStartCommitted = preMetrics.totals.totalAttempts;
         this.runStartedAtMs = Date.now();
 
-        // Pre-compute target attempts so live progress bar is accurate from t=0s!
+        // Pre-compute target attempts for THIS session (strictly separated from lifetime workspace!)
         const previewBuilt = this.planner.buildExperimentPlan(planReq);
         this.runTargetAttempts =
           this.runStartCommitted + previewBuilt.plan.executionBudget.effectiveAttemptsLimit;
 
         const perfMode = rawCfg.performanceMode ?? 'auto';
+        const { optimizerMode, vpqeMode } = runtimeSettings;
+        this.v3Insights = null;
         const benchRep = readJsonSafe<AutoPerfBenchmarkReport>(
           path.join(this.workspaceDir, 'perf-benchmark-report.json'),
         );
@@ -690,7 +1008,7 @@ export class OfflineLabWorkerDaemon {
         this.logEvent(
           'info',
           'run',
-          `Starting V2 Global Scheduler (action=${cmd.action}, mode=${perfMode}, purpose=${planReq.purposeMode}, selectedSTLs=${previewBuilt.plan.selectionSummary.selectedModelCount}, cells=${previewBuilt.plan.executionBudget.compatibleCellsCount}, newAttempts=${previewBuilt.plan.executionBudget.effectiveAttemptsLimit}, initConc=${initConcurrency}, threads=${initThreads}).`,
+          `Starting Session ${sessionRecord.sessionId} (optimizer=${runtimeSettings.optimizerVersion}, vpqe=${vpqeMode}, engine=${runtimeSettings.engineVersion}, action=${cmd.action}, mode=${perfMode}, purpose=${planReq.purposeMode}, selectedSTLs=${previewBuilt.plan.selectionSummary.selectedModelCount}, cells=${previewBuilt.plan.executionBudget.compatibleCellsCount}, plannedNew=${previewBuilt.plan.executionBudget.effectiveAttemptsLimit}, reused=${previewBuilt.plan.executionBudget.reusableCommittedExperiments}, initConc=${initConcurrency}, threads=${initThreads}).`,
         );
 
         let lastTelemetryWriteMs = 0;
@@ -699,6 +1017,9 @@ export class OfflineLabWorkerDaemon {
             planRequest: planReq,
             hostContextPath: rawCfg.hostContextPath,
             performanceMode: perfMode,
+            optimizerMode,
+            vpqeMode,
+            runtimeIdentity: runtimeSettings,
             initialConcurrency: initConcurrency,
             initialThreadsPerJob: initThreads,
             maxMemoryMb: rawCfg.maxMemoryMb,
@@ -713,10 +1034,31 @@ export class OfflineLabWorkerDaemon {
           },
           {
             preferDirectCli: true,
+            performanceModeChecker: () => {
+              const pm = readJsonSafe<{ mode?: LabPerformanceProfileMode }>(this.paths.perfModePath);
+              if (
+                pm?.mode === 'auto' ||
+                pm?.mode === 'max_performance' ||
+                pm?.mode === 'balanced' ||
+                pm?.mode === 'background' ||
+                pm?.mode === 'manual'
+              ) {
+                return pm.mode;
+              }
+              return null;
+            },
             controlSignalChecker: () => {
               const sig = this.readSignalMode();
               if (sig === 'pause' && this.state === 'running') {
                 this.state = 'pausing';
+                this.sessionManager.updateSession(sessionRecord.sessionId, { status: 'pausing' });
+                this.writeStatusSnapshot();
+              } else if ((sig === 'stop_graceful' || sig === 'stop_force') && this.state === 'running') {
+                this.state = 'stopping';
+                this.sessionManager.updateSession(sessionRecord.sessionId, { status: 'stopping' });
+                if (sig === 'stop_force') {
+                  forceStopActiveOrcaProcesses();
+                }
                 this.writeStatusSnapshot();
               }
               return sig;
@@ -728,8 +1070,46 @@ export class OfflineLabWorkerDaemon {
               this.liveWorkers = snap.workers;
               this.pauseDrain = snap.pauseDrain;
               this.controllerTelemetry = snap.controller;
+              if (snap.cpuBudget) this.cpuBudgetTelemetry = snap.cpuBudget;
+              if (snap.v3Insights) this.v3Insights = snap.v3Insights;
+              this.activeSessionNewAttempts = snap.attemptsThisRun;
               const now = Date.now();
-              if (now - lastTelemetryWriteMs >= 600 || snap.pauseDrain.phase !== 'none') {
+              // Phase 11.5 P0: Persist live committed session counters throughout execution (NOT only at termination!)
+              if (
+                this.activeSessionId &&
+                this.activeSessionBaseProgress &&
+                this.runStartedAtMs !== null &&
+                (snap.forceSessionSync || now - this.lastSessionPersistMs >= 2500)
+              ) {
+                this.lastSessionPersistMs = now;
+                const liveElapsedSec = Math.max(
+                  0,
+                  Math.round(((now - this.runStartedAtMs) / 1000) * 10) / 10,
+                );
+                const base = this.activeSessionBaseProgress;
+                this.sessionManager.updateSession(this.activeSessionId, {
+                  totalRuntimeSecAbsolute:
+                    Math.round((this.activeSessionBaseRuntimeSec + liveElapsedSec) * 10) / 10,
+                  progressAbsolute: {
+                    plannedAttempts: base.plannedAttempts,
+                    newExecutions: base.newExecutions + snap.attemptsThisRun,
+                    actualOrcaExecutions: base.actualOrcaExecutions + (snap.actualOrcaThisRun ?? 0),
+                    reusedExperiments: base.reusedExperiments,
+                    effectiveExperiments: base.effectiveExperiments + (snap.effectiveThisRun ?? 0),
+                    vpqeCompleteExperiments: (base.vpqeCompleteExperiments ?? 0) + (snap.vpqeCompleteThisRun ?? 0),
+                    acceptedV3Candidates: (base.acceptedV3Candidates ?? 0) + (snap.v3Insights?.acceptedCandidates ?? 0),
+                    rejectedV3Candidates: (base.rejectedV3Candidates ?? 0) + (snap.v3Insights?.rejectedLocalRegressions ?? 0) + (snap.v3Insights?.rejectedNoGain ?? 0),
+                    failedExperiments: base.failedExperiments + (snap.failedThisRun ?? 0),
+                    cancelledExperiments: base.cancelledExperiments + (snap.cancelledThisRun ?? 0),
+                    terminalCells: Math.min(
+                      base.totalPlannedCells,
+                      base.terminalCells + (snap.terminalCellsThisRun ?? 0),
+                    ),
+                    totalPlannedCells: base.totalPlannedCells,
+                  },
+                });
+              }
+              if (now - lastTelemetryWriteMs >= 1000 || snap.pauseDrain.phase !== 'none') {
                 lastTelemetryWriteMs = now;
                 this.writeStatusSnapshot();
               }
@@ -737,14 +1117,76 @@ export class OfflineLabWorkerDaemon {
           },
         );
 
+        const runElapsedSec = Math.round(((Date.now() - this.runStartedAtMs) / 1000) * 10) / 10;
+        const terminalCellsCount = Object.values(res.profiling.cellTerminalReasons ?? {}).reduce(
+          (a, b) => a + b,
+          0,
+        );
+        const baseProg = this.activeSessionBaseProgress ?? sessionRecord.progress;
+        const finalRuntimeSecAbsolute =
+          Math.round((this.activeSessionBaseRuntimeSec + runElapsedSec) * 10) / 10;
+        const finalProgressAbsolute: ExperimentSessionProgress = {
+          plannedAttempts: baseProg.plannedAttempts,
+          newExecutions: baseProg.newExecutions + res.attemptsExecutedThisRun,
+          actualOrcaExecutions: baseProg.actualOrcaExecutions + res.actualOrcaInvocationsThisRun,
+          reusedExperiments: baseProg.reusedExperiments,
+          effectiveExperiments: baseProg.effectiveExperiments + res.effectiveThisRun,
+          vpqeCompleteExperiments: (baseProg.vpqeCompleteExperiments ?? 0) + res.vpqeCompleteThisRun,
+          acceptedV3Candidates: (baseProg.acceptedV3Candidates ?? 0) + (res.v3Insights?.acceptedCandidates ?? 0),
+          rejectedV3Candidates: (baseProg.rejectedV3Candidates ?? 0) + (res.v3Insights?.rejectedLocalRegressions ?? 0) + (res.v3Insights?.rejectedNoGain ?? 0),
+          failedExperiments: baseProg.failedExperiments + res.failedThisRun,
+          cancelledExperiments: baseProg.cancelledExperiments + res.cancelledThisRun,
+          terminalCells: Math.min(baseProg.totalPlannedCells, baseProg.terminalCells + terminalCellsCount),
+          totalPlannedCells: baseProg.totalPlannedCells,
+        };
         this.controllerTelemetry = res.controllerTelemetry;
         this.liveWorkers = [];
-        if (res.status === 'cancelled') {
-          this.state = 'cancelled';
+        const sigFinal = this.readSignalMode();
+
+        if (res.status === 'stopped' || sigFinal === 'stop_graceful' || sigFinal === 'stop_force') {
+          this.state = 'stopped';
+          this.sessionManager.updateSession(sessionRecord.sessionId, {
+            status: 'stopped',
+            endedAt: new Date().toISOString(),
+            totalRuntimeSecAbsolute: finalRuntimeSecAbsolute,
+            terminalReason: sigFinal === 'stop_force' ? 'user_force_stop' : 'user_graceful_stop',
+            terminalReasonBreakdown: res.profiling.cellTerminalReasons,
+            progressAbsolute: finalProgressAbsolute,
+          });
+          this.activeSessionId = null;
+          this.activeSessionBaseProgress = null;
           this.logEvent(
             'warn',
             'run',
-            `Run stopped safely: ${res.attemptsExecutedThisRun} new attempts committed (${res.effectiveThisRun} effective) across ${res.contextsTouched.length} contexts.`,
+            `Session ${sessionRecord.sessionId} stopped (${sigFinal === 'stop_force' ? 'FORCE' : 'GRACEFUL'}): ${res.attemptsExecutedThisRun} new attempts (${res.effectiveThisRun} effective, ${res.cancelledThisRun} cancelled). Ready for New Session.`,
+          );
+        } else if (res.status === 'blocked') {
+          this.state = 'blocked';
+          this.sessionManager.updateSession(sessionRecord.sessionId, {
+            status: 'blocked',
+            endedAt: new Date().toISOString(),
+            totalRuntimeSecAbsolute: finalRuntimeSecAbsolute,
+            terminalReason: res.watchdogBlockedReason ?? 'scheduler_watchdog_blocked',
+            terminalReasonBreakdown: res.profiling.cellTerminalReasons,
+            progressAbsolute: finalProgressAbsolute,
+          });
+          this.logEvent('error', 'run', res.watchdogBlockedReason ?? 'Session blocked by watchdog.');
+        } else if (res.status === 'cancelled') {
+          this.state = 'cancelled';
+          this.sessionManager.updateSession(sessionRecord.sessionId, {
+            status: 'stopped',
+            endedAt: new Date().toISOString(),
+            totalRuntimeSecAbsolute: finalRuntimeSecAbsolute,
+            terminalReason: 'user_cancelled',
+            terminalReasonBreakdown: res.profiling.cellTerminalReasons,
+            progressAbsolute: finalProgressAbsolute,
+          });
+          this.activeSessionId = null;
+          this.activeSessionBaseProgress = null;
+          this.logEvent(
+            'warn',
+            'run',
+            `Session ${sessionRecord.sessionId} cancelled: ${res.attemptsExecutedThisRun} new attempts (${res.effectiveThisRun} effective).`,
           );
         } else if (res.status === 'paused') {
           this.state = 'paused';
@@ -753,19 +1195,43 @@ export class OfflineLabWorkerDaemon {
             activeJobsRemaining: 0,
             updatedAt: new Date().toISOString(),
           };
+          this.sessionManager.updateSession(sessionRecord.sessionId, {
+            status: 'paused',
+            totalRuntimeSecAbsolute: finalRuntimeSecAbsolute,
+            terminalReason: res.stoppedByDiskPressure
+              ? 'disk_pressure_guard'
+              : res.stoppedByGlobalCap
+                ? 'global_attempt_cap_reached'
+                : res.stoppedByDiskQuota
+                  ? 'disk_quota_reached'
+                  : 'user_paused',
+            terminalReasonBreakdown: res.profiling.cellTerminalReasons,
+            progressAbsolute: finalProgressAbsolute,
+          });
           this.logEvent(
             'info',
             'run',
-            `Run paused cleanly after ${res.attemptsExecutedThisRun} new attempts (${res.profiling.attemptsPerMin} attempts/min, ${res.profiling.effectiveExperimentsPerMin} effective/min). Ready for Resume or Partial Export.`,
+            `Session ${sessionRecord.sessionId} paused cleanly after ${res.attemptsExecutedThisRun} new attempts (${res.profiling.attemptsPerMin} attempts/min, ${res.profiling.effectiveExperimentsPerMin} effective/min). Ready for Resume, Stop Session, or Partial Export.`,
           );
         } else {
           this.state = 'completed';
+          this.sessionManager.updateSession(sessionRecord.sessionId, {
+            status: 'completed',
+            endedAt: new Date().toISOString(),
+            totalRuntimeSecAbsolute: finalRuntimeSecAbsolute,
+            terminalReason: 'all_planned_cells_completed',
+            terminalReasonBreakdown: res.profiling.cellTerminalReasons,
+            progressAbsolute: finalProgressAbsolute,
+          });
+          this.activeSessionId = null;
+          this.activeSessionBaseProgress = null;
           this.logEvent(
             'info',
             'run',
-            `Run completed: ${res.attemptsExecutedThisRun} attempts (${res.effectiveThisRun} effective, ${res.baselinesCompletedThisRun} baselines) across ${res.contextsTouched.length} contexts at ${res.profiling.attemptsPerMin} attempts/min.`,
+            `Session ${sessionRecord.sessionId} completed: ${res.attemptsExecutedThisRun} attempts (${res.effectiveThisRun} effective, ${res.reusedCommittedCount} reused) across ${res.contextsTouched.length} contexts at ${res.profiling.effectiveExperimentsPerMin} effective/min.`,
           );
         }
+        void this.activeSessionNewAttempts;
       } else if (cmd.action === 'export') {
         this.state = 'exporting';
         const setExpStage = (phase: ExportProgressState['phase'], detail: string) => {
@@ -818,6 +1284,10 @@ export class OfflineLabWorkerDaemon {
       }
     } catch (err) {
       this.lastError = err instanceof Error ? err.message : String(err);
+      if (cmd.action === 'start' || cmd.action === 'resume') {
+        const current = this.sessionManager.getCurrentSession();
+        if (current && ['running', 'pausing'].includes(current.status)) this.sessionManager.updateSession(current.sessionId, { status: 'blocked', terminalReason: this.lastError, endedAt: new Date().toISOString() });
+      }
       if (cmd.action === 'export') {
         this.exportProgress = {
           phase: 'error',
@@ -836,6 +1306,8 @@ export class OfflineLabWorkerDaemon {
   }
 
   async runLoop(): Promise<void> {
+    try { this.verifiedEngine = await verifyRuntimeEngine(); }
+    catch (error) { this.logEvent('error', 'runtime', `Engine verification failed: ${String(error)}`); }
     process.on('SIGTERM', () => {
       this.stopped = true;
     });
@@ -843,16 +1315,26 @@ export class OfflineLabWorkerDaemon {
       this.stopped = true;
     });
 
+    // Reconcile any interrupted session from prior daemon crash; NEVER auto-resume a stopped session!
+    this.sessionManager.reconcileAfterDaemonStartup();
+    this.cleanupOrphanedTempJobsOnStartup();
     this.logEvent(
       'info',
       'daemon',
-      `Offline Lab Worker Daemon V2 started (pid=${process.pid}, workspace=${this.workspaceDir}, hotDir=${this.hotDir ?? 'direct'}, networkIsolated=${Object.keys(os.networkInterfaces()).filter((n) => n !== 'lo').length === 0}, GPU required=false).`,
+      `Offline Lab Worker Daemon V2 (CPU-First) started (pid=${process.pid}, workspace=${this.workspaceDir}, hotDir=${this.hotDir ?? 'direct'}, slicerWorkDir=${this.slicerWorkDir}, networkIsolated=${Object.keys(os.networkInterfaces()).filter((n) => n !== 'lo').length === 0}, GPU required=false).`,
     );
-    this.writeStatusSnapshot();
+    this.writeStatusSnapshot(true);
+    void this.writeFastHeartbeat();
 
-    const heartbeat = setInterval(() => {
+    // Fast lightweight async heartbeat (ZERO SQLite opens, ZERO disk walks) every 1.5s
+    const fastHeartbeat = setInterval(() => {
+      void this.writeFastHeartbeat();
+    }, 1500);
+
+    // Rich status snapshot every 3s (throttled SQLite & async atomic write during active runs)
+    const statusRefresh = setInterval(() => {
       this.writeStatusSnapshot();
-    }, 2000);
+    }, 3000);
 
     try {
       while (!this.stopped) {
@@ -865,13 +1347,15 @@ export class OfflineLabWorkerDaemon {
           }
           await this.handleCommand(cmd);
         } else {
-          await new Promise((r) => setTimeout(r, 400));
+          await new Promise((r) => setTimeout(r, 300));
         }
       }
     } finally {
-      clearInterval(heartbeat);
+      clearInterval(fastHeartbeat);
+      clearInterval(statusRefresh);
+      this.healthMonitor.stop();
       this.logEvent('info', 'daemon', 'Offline Lab Worker Daemon V2 shutting down cleanly.');
-      this.writeStatusSnapshot();
+      this.writeStatusSnapshot(true);
     }
   }
 }

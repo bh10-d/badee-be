@@ -1,3 +1,5 @@
+import { resolveRuntimeSelection } from './runtime-identity';
+import { presentSessionProgress } from './session-presentation';
 import { randomBytes } from 'crypto';
 import * as fs from 'fs';
 import * as http from 'http';
@@ -19,6 +21,8 @@ import {
   verifyAndRecoverLegacyWorkspace,
 } from './global-workload-scheduler.service';
 import { aggregateWorkspaceLifecycleMetrics } from './multi-context-matrix.service';
+import { evaluateDiskPressure, type FastWorkerHeartbeat } from './runtime-health.util';
+import { OfflineLabSessionManager } from './session-manager.service';
 import {
   getControlPaths,
   type WorkerCommandEnvelope,
@@ -165,6 +169,91 @@ export function createOfflineLabDashboardServer(opts: OfflineLabDashboardServerO
   const control = getControlPaths(workspaceDir);
   const registry = new AuthoritativeProfileRegistryService();
   const planner = new ExperimentPlannerService(registry);
+  const sessionManager = new OfflineLabSessionManager({
+    workspaceDir,
+    hotDir: process.env.OFFLINE_LAB_HOT_DIR?.trim() || null,
+  });
+
+  // Phase 11.5 P0: Cache static/slow directory scans (5s TTL) so 2s UI polls never walk Windows bind mounts!
+  let cachedModels: ReturnType<typeof listStlsInModelsDir> | null = null;
+  let cachedModelsAtMs = 0;
+  let cachedZips: ReturnType<typeof listExportedZips> | null = null;
+  let cachedZipsAtMs = 0;
+  const cachedRegContexts = registry.listContexts().map((c) => ({
+    contextId: c.contextId,
+    printerId: c.printerId,
+    exactModel: c.exactModel,
+    nozzleDiameterMm: c.nozzleDiameterMm,
+    materialFamily: c.materialFamily,
+    status: c.status,
+    sourceTier: c.sourceProvenance.sourceTier,
+    blockReasons: c.blockReasons,
+  }));
+  const cachedRegSummary = registry.getSummary();
+
+  const getModelsCached = (force = false) => {
+    const now = Date.now();
+    if (!force && cachedModels && now - cachedModelsAtMs < 5000) return cachedModels;
+    cachedModels = listStlsInModelsDir(modelsDir);
+    cachedModelsAtMs = now;
+    return cachedModels;
+  };
+  const getZipsCached = (force = false) => {
+    const now = Date.now();
+    if (!force && cachedZips && now - cachedZipsAtMs < 5000) return cachedZips;
+    cachedZips = listExportedZips(resultsDir);
+    cachedZipsAtMs = now;
+    return cachedZips;
+  };
+
+  const evaluateWorkerLiveness = (
+    hb: FastWorkerHeartbeat | null,
+    live: WorkerLiveStatus | null,
+    nowMs = Date.now(),
+  ) => {
+    const hbTimeMs = hb?.heartbeatAt ? new Date(hb.heartbeatAt).getTime() : null;
+    const liveTimeMs = live?.workerHeartbeatAt ? new Date(live.workerHeartbeatAt).getTime() : null;
+    const freshestMs =
+      hbTimeMs !== null && liveTimeMs !== null ? Math.max(hbTimeMs, liveTimeMs) : (hbTimeMs ?? liveTimeMs);
+    const hbAgeMs =
+      freshestMs !== null && Number.isFinite(freshestMs) ? Math.max(0, nowMs - freshestMs) : null;
+    const statusAgeMs =
+      liveTimeMs !== null && Number.isFinite(liveTimeMs) ? Math.max(0, nowMs - liveTimeMs) : null;
+
+    // Distinguish process liveness, heartbeat freshness, scheduler health, and experiment progress!
+    const heartbeatFreshness: 'fresh' | 'delayed' | 'stale' | 'unknown' =
+      hbAgeMs === null ? 'unknown' : hbAgeMs < 10_000 ? 'fresh' : hbAgeMs < 45_000 ? 'delayed' : 'stale';
+    const workerAlive = hbAgeMs !== null && hbAgeMs < 45_000;
+    const activeOrca = hb?.activeOrcaProcesses ?? live?.activeOrcaProcesses ?? 0;
+    const elP99 = hb?.eventLoop?.p99Ms ?? live?.controlPlaneHealth?.eventLoop?.p99Ms ?? 0;
+    const wState = hb?.state ?? live?.workerState ?? 'offline';
+
+    const schedulerHealth: 'healthy' | 'busy_high_cpu' | 'degraded_event_loop' | 'blocked' | 'offline' =
+      !workerAlive
+        ? 'offline'
+        : wState === 'blocked'
+          ? 'blocked'
+          : elP99 > 500
+            ? 'degraded_event_loop'
+            : heartbeatFreshness === 'delayed' || activeOrca > 0
+              ? 'busy_high_cpu'
+              : 'healthy';
+
+    const lastProgIso = live?.controlPlaneHealth?.lastProgressChangeAt ?? null;
+    const progressAgeSec = lastProgIso
+      ? Math.max(0, Math.round((nowMs - new Date(lastProgIso).getTime()) / 1000))
+      : null;
+
+    return {
+      workerAlive,
+      workerHeartbeatAgeMs: hbAgeMs,
+      statusSnapshotAgeMs: statusAgeMs,
+      heartbeatFreshness,
+      schedulerHealth,
+      progressAgeSec,
+      telemetryStale: statusAgeMs !== null && statusAgeMs >= 10_000,
+    };
+  };
 
   const candidateUiPaths = [
     opts.uiHtmlPath,
@@ -198,25 +287,6 @@ export function createOfflineLabDashboardServer(opts: OfflineLabDashboardServerO
       'Cache-Control': 'no-store',
     });
     res.end(json);
-  };
-
-  const getMeasuredThroughputExpPerMin = (): number | null => {
-    const prof = readJsonSafe<RuntimeProfilingReport>(
-      path.join(workspaceDir, 'runtime-profiling-report.json'),
-    );
-    if (prof && prof.attemptsPerMin > 0 && prof.totalAttemptsExecuted >= 4) {
-      return prof.attemptsPerMin;
-    }
-    const bench = readJsonSafe<AutoPerfBenchmarkReport>(
-      path.join(workspaceDir, 'perf-benchmark-report.json'),
-    );
-    if (
-      bench?.recommendedProfile?.estimatedSlicesPerMinute &&
-      bench.recommendedProfile.estimatedSlicesPerMinute > 0
-    ) {
-      return bench.recommendedProfile.estimatedSlicesPerMinute;
-    }
-    return null;
   };
 
   const buildPlanRequest = (
@@ -326,6 +396,20 @@ export function createOfflineLabDashboardServer(opts: OfflineLabDashboardServerO
     };
   };
 
+  const preparationPath = path.join(workspaceDir, 'session-preparation.json');
+  const previews = new Map<string, { request: string; plan: string; expires: number }>();
+  const planIdentity = (snapshot: ImmutablePlanSnapshot) => JSON.stringify({ ...snapshot, planId: '', createdAt: '' });
+  const requireIdle = () => {
+    const live = readJsonSafe<WorkerLiveStatus>(control.liveStatusPath);
+    const session = sessionManager.getCurrentSession();
+    const pending = readJsonSafe<WorkerCommandEnvelope>(control.commandPath);
+    if ((live && (['running', 'pausing', 'stopping', 'benchmarking'].includes(live.workerState) || live.activeOrcaProcesses > 0)) ||
+        (session && ['running', 'paused', 'pausing', 'stopping'].includes(session.status)) ||
+        (pending && ['start', 'resume', 'benchmark'].includes(pending.action))) {
+      throw new Error('Stop the existing session safely before preparing or starting another session');
+    }
+  };
+
   return http.createServer(async (req, res) => {
     try {
       const urlObj = new URL(req.url || '/', 'http://127.0.0.1');
@@ -342,21 +426,25 @@ export function createOfflineLabDashboardServer(opts: OfflineLabDashboardServerO
       }
 
       if (method === 'GET' && pathname === '/api/health') {
+        const t0 = Date.now();
+        const hb = readJsonSafe<FastWorkerHeartbeat>(control.heartbeatPath);
         const live = readJsonSafe<WorkerLiveStatus>(control.liveStatusPath);
-        const hbAgeMs = live?.workerHeartbeatAt
-          ? Date.now() - new Date(live.workerHeartbeatAt).getTime()
-          : null;
+        const liveness = evaluateWorkerLiveness(hb, live);
         sendJson(res, 200, {
           ok: true,
           dashboardMode: 'localhost_only_no_slicing',
-          workerAlive: hbAgeMs !== null && hbAgeMs < 15_000,
-          workerHeartbeatAgeMs: hbAgeMs,
+          ...liveness,
           workerNetworkIsolated: live?.networkIsolated ?? null,
+          eventLoop: hb?.eventLoop ?? live?.controlPlaneHealth?.eventLoop ?? null,
+          diskPressureStatus: hb?.diskPressureStatus ?? live?.diskPressure?.overallStatus ?? 'UNKNOWN',
+          apiLatencyMs: Date.now() - t0,
         });
         return;
       }
 
       if (method === 'GET' && pathname === '/api/state') {
+        const t0 = Date.now();
+        const hb = readJsonSafe<FastWorkerHeartbeat>(control.heartbeatPath);
         const live = readJsonSafe<WorkerLiveStatus>(control.liveStatusPath);
         const cfg = readJsonSafe<Record<string, unknown>>(configPath);
         const releaseManifest = readJsonSafe<Record<string, unknown>>(releaseManifestPath);
@@ -369,43 +457,160 @@ export function createOfflineLabDashboardServer(opts: OfflineLabDashboardServerO
         const activePlanSnapshot = readJsonSafe<ImmutablePlanSnapshot>(
           path.join(workspaceDir, 'active-plan-snapshot.json'),
         );
-        const hbAgeMs = live?.workerHeartbeatAt
-          ? Date.now() - new Date(live.workerHeartbeatAt).getTime()
-          : null;
-        const workerAlive = hbAgeMs !== null && hbAgeMs < 15_000;
+        const liveness = evaluateWorkerLiveness(hb, live);
         const fallbackMetrics = !live
           ? aggregateWorkspaceLifecycleMetrics(workspaceDir, { skipDiskWalk: true })
           : null;
 
-        const allRegContexts = registry.listContexts().map((c) => ({
-          contextId: c.contextId,
-          printerId: c.printerId,
-          exactModel: c.exactModel,
-          nozzleDiameterMm: c.nozzleDiameterMm,
-          materialFamily: c.materialFamily,
-          status: c.status,
-          sourceTier: c.sourceProvenance.sourceTier,
-          blockReasons: c.blockReasons,
-        }));
+        const sessionStore = sessionManager.loadStore();
+        const storedCurrent =
+          (sessionStore.activeSessionId
+            ? sessionStore.sessions.find((s) => s.sessionId === sessionStore.activeSessionId)
+            : null) ??
+          sessionStore.sessions[0] ??
+          null;
+        // Prefer freshest live session snapshot from worker when sessionId matches
+        const preparing = fs.existsSync(preparationPath);
+        const currentSession = preparing ? null :
+          live?.currentSession && storedCurrent && live.currentSession.sessionId === storedCurrent.sessionId
+            ? {
+                ...storedCurrent,
+                totalRuntimeSec: Math.max(
+                  storedCurrent.totalRuntimeSec ?? 0,
+                  live.currentSession.totalRuntimeSec ?? 0,
+                ),
+              }
+            : (storedCurrent ?? live?.currentSession ?? null);
 
-        sendJson(res, 200, {
+        const diskPressure =
+          live?.diskPressure ??
+          evaluateDiskPressure([
+            { label: 'workspace', targetPath: workspaceDir },
+            { label: 'results', targetPath: resultsDir },
+          ]);
+
+        const payload: Record<string, unknown> = {
           now: new Date().toISOString(),
-          workerAlive,
-          workerHeartbeatAgeMs: hbAgeMs,
-          liveStatus: live,
+          workerAlive: liveness.workerAlive,
+          workerHeartbeatAgeMs: liveness.workerHeartbeatAgeMs,
+          controlPlaneHealth: {
+            ...liveness,
+            eventLoop: hb?.eventLoop ?? live?.controlPlaneHealth?.eventLoop ?? null,
+            heartbeat: hb?.heartbeatHealth ?? live?.controlPlaneHealth?.heartbeat ?? null,
+            apiLatencyMs: Date.now() - t0,
+          },
+          fastHeartbeat: hb,
+          diskPressure,
+          liveStatus: presentSessionProgress(live, currentSession),
+          currentSession,
+          preparing,
+          sessions: sessionStore.sessions,
+          lifetimeWorkspace: live?.lifetimeWorkspace ?? {
+            totalAccumulatedExperiments: fallbackMetrics?.totals.totalAttempts ?? 0,
+            effectiveExperiments: fallbackMetrics?.totals.effective ?? 0,
+            ragEligibleExperiences: fallbackMetrics?.totals.ragEligible ?? 0,
+            historicalFailures:
+              (fallbackMetrics?.totals.slice_failure ?? 0) + (fallbackMetrics?.totals.safety_rejected ?? 0),
+            sessionsCount: sessionStore.sessions.length,
+            workspaceStorageMb: 0,
+          },
           fallbackLifecycleCounters: fallbackMetrics?.totals ?? null,
-          planLockedWhileRunning: Boolean(live && ['running', 'pausing'].includes(live.workerState)),
+          planLockedWhileRunning: Boolean(
+            !preparing && ((live && ['running', 'pausing', 'stopping'].includes(live.workerState)) || currentSession?.status === 'paused'),
+          ),
           config: cfg,
           releaseManifest,
-          registrySummary: registry.getSummary(),
-          registryContexts: allRegContexts,
+          runtimeImageId: process.env.OFFLINE_LAB_RUNTIME_IMAGE_ID || null,
+          registrySummary: cachedRegSummary,
+          registryContexts: cachedRegContexts,
           optimizationPresets: OPTIMIZATION_PRESET_BUDGETS,
-          activePlanSnapshot,
+          activePlanSnapshot: preparing ? null : activePlanSnapshot,
           benchmarkReport: benchmark,
           profilingReport: profiling,
-          models: listStlsInModelsDir(modelsDir),
-          exportedArchives: listExportedZips(resultsDir),
+          models: getModelsCached(false),
+          exportedArchives: getZipsCached(false),
+        };
+        const jsonStr = JSON.stringify(payload);
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-API-Latency-Ms': String(Date.now() - t0),
+          'X-Payload-Bytes': String(Buffer.byteLength(jsonStr, 'utf8')),
         });
+        res.end(jsonStr);
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/sessions') {
+        sendJson(res, 200, {
+          ok: true,
+          currentSession: sessionManager.getCurrentSession(),
+          sessions: sessionManager.listSessions(),
+        });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/actions/stop') {
+        const body = await readBodyJson(req);
+        const mode = body.mode === 'force' ? 'stop_force' : 'stop_graceful';
+        writeJsonAtomic(control.signalPath, { mode, updatedAt: new Date().toISOString() });
+        // If no worker is currently executing (e.g. session is paused), transition session to stopped immediately!
+        const live = readJsonSafe<WorkerLiveStatus>(control.liveStatusPath);
+        const curSess = sessionManager.getCurrentSession();
+        if (
+          curSess &&
+          curSess.status === 'paused' &&
+          (!live || !['running', 'pausing', 'stopping'].includes(live.workerState))
+        ) {
+          sessionManager.updateSession(curSess.sessionId, {
+            status: 'stopped',
+            endedAt: new Date().toISOString(),
+            terminalReason: mode === 'stop_force' ? 'user_force_stop' : 'user_graceful_stop',
+          });
+        }
+        sendJson(res, 200, { ok: true, signal: mode, currentSession: sessionManager.getCurrentSession() });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/workspace/clean-preview') {
+        const live = readJsonSafe<WorkerLiveStatus>(control.liveStatusPath);
+        const activeJobs = (live?.activeWorkerCount ?? 0) + (live?.activeOrcaProcesses ?? 0);
+        sendJson(res, 200, { ok: true, preview: sessionManager.previewCleanWorkspace(activeJobs) });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/workspace/clean') {
+        const live = readJsonSafe<WorkerLiveStatus>(control.liveStatusPath);
+        const activeJobs = (live?.activeWorkerCount ?? 0) + (live?.activeOrcaProcesses ?? 0);
+        const result = sessionManager.executeCleanWorkspace(activeJobs);
+        sendJson(res, 200, { ok: true, result });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/workspace/reset-preview') {
+        const live = readJsonSafe<WorkerLiveStatus>(control.liveStatusPath);
+        const activeJobs = (live?.activeWorkerCount ?? 0) + (live?.activeOrcaProcesses ?? 0);
+        sendJson(res, 200, { ok: true, preview: sessionManager.previewResetLabData(activeJobs) });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/workspace/reset') {
+        const body = await readBodyJson(req);
+        const live = readJsonSafe<WorkerLiveStatus>(control.liveStatusPath);
+        const activeJobs = (live?.activeWorkerCount ?? 0) + (live?.activeOrcaProcesses ?? 0);
+        const result = sessionManager.executeResetLabData({
+          confirmation: String(body.confirmation ?? ''),
+          activeJobsCount: activeJobs,
+        });
+        sendJson(res, 200, { ok: true, result });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/actions/new-session') {
+        requireIdle();
+        previews.clear();
+        writeJsonAtomic(preparationPath, { preparedAt: new Date().toISOString() });
+        sendJson(res, 200, { ok: true, preparing: true });
         return;
       }
 
@@ -413,12 +618,20 @@ export function createOfflineLabDashboardServer(opts: OfflineLabDashboardServerO
         const body = await readBodyJson(req);
         const cfg = readJsonSafe<Record<string, unknown>>(configPath);
         const planReq = buildPlanRequest(body, cfg);
+        planReq.runtimeSettings = resolveRuntimeSelection({ ...cfg, ...body });
+        const workerEngine = readJsonSafe<WorkerLiveStatus>(control.liveStatusPath)?.engineVersion;
+        if (workerEngine?.startsWith('OrcaSlicer ')) planReq.runtimeSettings.engineVersion = workerEngine;
         const forceRescan = Boolean(body.forceRescan);
         const built = planner.buildExperimentPlan(planReq, {
-          measuredThroughputExpPerMin: getMeasuredThroughputExpPerMin(),
+          measuredThroughputExpPerMin: null,
           forceRescan,
         });
-        sendJson(res, 200, { ok: true, plan: built.plan });
+        const runtimeSettings = planReq.runtimeSettings;
+        const previewToken = randomBytes(24).toString('hex');
+        for (const [key, value] of previews) if (value.expires < Date.now()) previews.delete(key);
+        if (previews.size >= 100) previews.delete(previews.keys().next().value!);
+        previews.set(previewToken, { request: JSON.stringify(planReq), plan: planIdentity(built.snapshot), expires: Date.now() + 300_000 });
+        sendJson(res, 200, { ok: true, previewToken, plan: { ...built.plan, runtimeSettings, etaCalibration: 'Uncalibrated: no workload/optimizer/VPQE-matched benchmark' } });
         return;
       }
 
@@ -432,7 +645,7 @@ export function createOfflineLabDashboardServer(opts: OfflineLabDashboardServerO
 
       if (method === 'POST' && pathname === '/api/config') {
         const live = readJsonSafe<WorkerLiveStatus>(control.liveStatusPath);
-        if (live && ['running', 'pausing'].includes(live.workerState)) {
+        if ((live && ['running', 'pausing', 'stopping'].includes(live.workerState)) || sessionManager.getCurrentSession()?.status === 'paused') {
           sendJson(res, 409, {
             error:
               'Không thể thay đổi thuộc tính kế hoạch bất biến khi batch đang chạy. Hãy Tạm dừng hoặc Dừng an toàn trước.',
@@ -454,9 +667,31 @@ export function createOfflineLabDashboardServer(opts: OfflineLabDashboardServerO
           experimentPlan: nextEp,
           multiContextMatrix: nextMx,
         };
+        resolveRuntimeSelection({ ...current, ...body });
 
-        if (body.performanceMode === 'auto' || body.performanceMode === 'manual') {
+        if (
+          body.performanceMode === 'auto' ||
+          body.performanceMode === 'max_performance' ||
+          body.performanceMode === 'balanced' ||
+          body.performanceMode === 'background' ||
+          body.performanceMode === 'manual'
+        ) {
           next.performanceMode = body.performanceMode;
+        }
+        if (
+          body.optimizerMode === 'v2_legacy' ||
+          body.optimizerMode === 'v3_quality_guided' ||
+          body.optimizerMode === 'v4_compositional_reasoning'
+        ) {
+          next.optimizerMode = body.optimizerMode;
+        }
+        if (
+          body.vpqeMode === 'off' ||
+          body.vpqeMode === 'fast_screening' ||
+          body.vpqeMode === 'standard' ||
+          body.vpqeMode === 'detailed'
+        ) {
+          next.vpqeMode = body.vpqeMode;
         }
         if (
           typeof body.purposeMode === 'string' &&
@@ -577,8 +812,32 @@ export function createOfflineLabDashboardServer(opts: OfflineLabDashboardServerO
         nextMx.benchmarkMode = 'OEM_NATIVE_BENCHMARK';
 
         // Write in-place (works cleanly on single-file Docker bind mounts on Windows!)
+        resolveRuntimeSelection(next);
         fs.writeFileSync(configPath, JSON.stringify(next, null, 2), 'utf8');
         sendJson(res, 200, { ok: true, config: next });
+        return;
+      }
+
+      // Phase 11.5.1: Live performance mode switch allowed DURING an active session (never resets plan!)
+      if (method === 'POST' && pathname === '/api/actions/performance-mode') {
+        const body = await readBodyJson(req);
+        const mode = String(body.mode ?? 'auto');
+        if (!['auto', 'max_performance', 'balanced', 'background', 'manual'].includes(mode)) {
+          sendJson(res, 400, { error: `Invalid performance mode: ${mode}` });
+          return;
+        }
+        writeJsonAtomic(control.perfModePath, {
+          mode,
+          updatedAt: new Date().toISOString(),
+        });
+        try {
+          const current = readJsonSafe<Record<string, unknown>>(configPath) ?? {};
+          current.performanceMode = mode;
+          fs.writeFileSync(configPath, JSON.stringify(current, null, 2), 'utf8');
+        } catch {
+          /* non-fatal if config read-only */
+        }
+        sendJson(res, 200, { ok: true, performanceMode: mode, liveApplied: true });
         return;
       }
 
@@ -638,13 +897,27 @@ export function createOfflineLabDashboardServer(opts: OfflineLabDashboardServerO
 
       if (method === 'POST' && pathname === '/api/actions/start') {
         const body = await readBodyJson(req);
+        requireIdle();
+        const cfg = readJsonSafe<Record<string, unknown>>(configPath) ?? {};
+        const planBody = (body.planRequest ?? {}) as Record<string, unknown>;
+        const planReq = buildPlanRequest(planBody, cfg);
+        const runtimeSettings = resolveRuntimeSelection({ ...cfg, ...planBody });
+        const workerEngine = readJsonSafe<WorkerLiveStatus>(control.liveStatusPath)?.engineVersion;
+        if (workerEngine?.startsWith('OrcaSlicer ')) runtimeSettings.engineVersion = workerEngine;
+        planReq.runtimeSettings = runtimeSettings;
+        const verified = previews.get(String(body.previewToken));
+        if (!verified || verified.expires < Date.now() || verified.request !== JSON.stringify(planReq) ||
+            verified.plan !== planIdentity(planner.buildExperimentPlan(planReq, { forceRescan: true }).snapshot)) {
+          sendJson(res, 409, { error: 'Stale or missing plan preview. Verify the selected plan again.' });
+          return;
+        }
+        previews.clear();
+        if (fs.existsSync(preparationPath)) fs.unlinkSync(preparationPath);
         writeJsonAtomic(control.signalPath, { mode: 'run', updatedAt: new Date().toISOString() });
         const cmd = enqueueCommand('start', {
+          runtimeSettings,
           baselineOnly: typeof body.baselineOnly === 'boolean' ? body.baselineOnly : undefined,
-          planRequestOverride:
-            body.planRequest && typeof body.planRequest === 'object'
-              ? (body.planRequest as Partial<ExperimentPlanRequest>)
-              : undefined,
+          planRequestOverride: planReq,
         });
         sendJson(res, 202, { ok: true, command: cmd });
         return;
@@ -657,6 +930,10 @@ export function createOfflineLabDashboardServer(opts: OfflineLabDashboardServerO
       }
 
       if (method === 'POST' && pathname === '/api/actions/resume') {
+        if (fs.existsSync(preparationPath)) {
+          sendJson(res, 409, { error: 'A new plan is being prepared; use Start Experiment after verifying it.' });
+          return;
+        }
         writeJsonAtomic(control.signalPath, { mode: 'run', updatedAt: new Date().toISOString() });
         const cmd = enqueueCommand('resume');
         sendJson(res, 202, { ok: true, signal: 'run', command: cmd });

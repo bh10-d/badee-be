@@ -453,6 +453,20 @@ export function applyLayerGcodeInjections(gcodeText, payload) {
   return out.join('\n');
 }
 
+function parseDurationTextToSec(rhs) {
+  if (!rhs) return null;
+  let sec = 0;
+  const d = /(\d+)\s*d/i.exec(rhs);
+  const h = /(\d+)\s*h/i.exec(rhs);
+  const m = /(\d+)\s*m(?!m)/i.exec(rhs);
+  const s = /(\d+)\s*s/i.exec(rhs);
+  if (d) sec += Number(d[1]) * 86400;
+  if (h) sec += Number(h[1]) * 3600;
+  if (m) sec += Number(m[1]) * 60;
+  if (s) sec += Number(s[1]);
+  return sec > 0 ? sec : null;
+}
+
 export function parseGcodeStats(gcodeText) {
   let estimatedSec = null;
   let filamentGrams = null;
@@ -477,17 +491,13 @@ export function parseGcodeStats(gcodeText) {
     } else if (/^T(\d+)\b/.test(l)) {
       toolchangeCount++;
     } else if (estimatedSec === null && /estimated printing time/i.test(l)) {
-      const rhs = l.split('=')[1] || '';
-      let sec = 0;
-      const d = /(\d+)\s*d/i.exec(rhs);
-      const h = /(\d+)\s*h/i.exec(rhs);
-      const m = /(\d+)\s*m(?!m)/i.exec(rhs);
-      const s = /(\d+)\s*s/i.exec(rhs);
-      if (d) sec += Number(d[1]) * 86400;
-      if (h) sec += Number(h[1]) * 3600;
-      if (m) sec += Number(m[1]) * 60;
-      if (s) sec += Number(s[1]);
-      if (sec > 0) estimatedSec = sec;
+      estimatedSec = parseDurationTextToSec(l.split('=')[1] || l.split(':')[1] || '');
+    } else if (estimatedSec === null && /total estimated time\s*:/i.test(l)) {
+      const m = /total estimated time\s*:\s*([^;]+)/i.exec(l);
+      if (m) estimatedSec = parseDurationTextToSec(m[1]);
+    } else if (estimatedSec === null && /model printing time\s*:/i.test(l)) {
+      const m = /model printing time\s*:\s*([^;]+)/i.exec(l);
+      if (m) estimatedSec = parseDurationTextToSec(m[1]);
     } else if (filamentGrams === null && /filament used \[g\]/i.test(l)) {
       const parts = (l.split('=')[1] || '')
         .split(',')

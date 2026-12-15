@@ -42,8 +42,8 @@ export const enqueueJobSchema = z.object({
     .max(50 * 1024 * 1024, 'G-code exceeds 50MB limit')
     .optional(),
   priority: z.number().int().min(-10).max(100).optional().default(0),
-  estimatedSec: z.number().int().positive().optional(),
-  filamentGrams: z.number().positive().optional(),
+  estimatedSec: z.number().int().positive().nullish(),
+  filamentGrams: z.number().positive().nullish(),
   loopTarget: z.number().int().min(1).max(99).optional().default(1),
   loopMode: z.enum(['single_file', 'queue_cycle']).optional().default('single_file'),
   ejectionProfileId: z.string().min(1).optional(),

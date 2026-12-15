@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 import * as fs from 'fs';
+import { verifyRuntimeEngine } from './runtime-identity';
 import * as os from 'os';
 import * as path from 'path';
 import { resolvePrinterHardwareSpecs } from '../../adapters/core/printer-specs';
@@ -399,12 +400,17 @@ export function selectBestPerfProfile(
     };
   }
 
-  // Sort by highest throughput, then apply multi-day sustainability tie-break:
-  // if a lower-concurrency config delivers >= 95% of peak throughput, prefer it to reduce laptop thermals & RAM churn!
-  const sorted = [...eligible].sort((a, b) => b.slicesPerMinute - a.slicesPerMinute);
-  const peakSpm = sorted[0].slicesPerMinute;
+  // Sort by highest effective experiments/min (falling back to slices/min), then apply multi-day
+  // sustainability tie-break: if a lower-concurrency config delivers >= 95% of peak effective throughput,
+  // prefer it to reduce laptop thermals & RAM churn!
+  const scoreOf = (r: PerfSweepPointResult) =>
+    r.effectiveExperimentsPerMinute && r.effectiveExperimentsPerMinute > 0
+      ? r.effectiveExperimentsPerMinute
+      : r.slicesPerMinute;
+  const sorted = [...eligible].sort((a, b) => scoreOf(b) - scoreOf(a));
+  const peakSpm = scoreOf(sorted[0]);
   const nearPeak = eligible
-    .filter((r) => r.slicesPerMinute >= peakSpm * 0.95)
+    .filter((r) => scoreOf(r) >= peakSpm * 0.95)
     .sort((a, b) => a.concurrency - b.concurrency || a.peakSystemRamUsedPct - b.peakSystemRamUsedPct);
   const winner = nearPeak[0] ?? sorted[0];
 
@@ -435,6 +441,112 @@ export class AutoPerformanceTunerService {
     this.registry = registry ?? new AuthoritativeProfileRegistryService();
   }
 
+  // Build stratified synthetic light/medium/heavy STLs if user models dir is empty so benchmark
+  // always exercises uneven mesh complexity instead of a single tiny fixture!
+  private buildStratifiedFallbackStls(): Array<{
+    tier: 'light' | 'medium' | 'heavy';
+    filename: string;
+    buffer: Buffer;
+    sha256: string;
+  }> {
+    const lightBuf = buildBuiltinCalibrationBracketStl();
+    // Medium: multi-ribbed heatsink housing (~180 facets)
+    const buildRibbedStl = (ribs: number, name: string): Buffer => {
+      const tris: Array<[[number, number, number], [number, number, number], [number, number, number]]> = [];
+      const addBox = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => {
+        const p: Array<[number, number, number]> = [
+          [x0, y0, z0],
+          [x1, y0, z0],
+          [x1, y1, z0],
+          [x0, y1, z0],
+          [x0, y0, z1],
+          [x1, y0, z1],
+          [x1, y1, z1],
+          [x0, y1, z1],
+        ];
+        const faces = [
+          [0, 2, 1],
+          [0, 3, 2],
+          [4, 5, 6],
+          [4, 6, 7],
+          [0, 1, 5],
+          [0, 5, 4],
+          [2, 3, 7],
+          [2, 7, 6],
+          [0, 4, 7],
+          [0, 7, 3],
+          [1, 2, 6],
+          [1, 6, 5],
+        ];
+        for (const [a, b, c] of faces) tris.push([p[a], p[b], p[c]]);
+      };
+      addBox(0, 0, 0, 60, 48, 6);
+      for (let i = 0; i < ribs; i++) {
+        const x0 = 2 + i * (56 / ribs);
+        const x1 = x0 + Math.max(1.2, 56 / ribs - 1.2);
+        addBox(x0, 2, 6, x1, 46, 26 + (i % 3) * 6);
+      }
+      // Binary STL for compact, realistic complex mesh representation
+      const buf = Buffer.alloc(84 + tris.length * 50);
+      buf.write(`synthetic_${name}`, 0, 'ascii');
+      buf.writeUInt32LE(tris.length, 80);
+      let off = 84;
+      for (const [a, b, c] of tris) {
+        const ux = b[0] - a[0],
+          uy = b[1] - a[1],
+          uz = b[2] - a[2];
+        const vx = c[0] - a[0],
+          vy = c[1] - a[1],
+          vz = c[2] - a[2];
+        let nx = uy * vz - uz * vy;
+        let ny = uz * vx - ux * vz;
+        let nz = ux * vy - uy * vx;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len;
+        ny /= len;
+        nz /= len;
+        buf.writeFloatLE(nx, off);
+        buf.writeFloatLE(ny, off + 4);
+        buf.writeFloatLE(nz, off + 8);
+        buf.writeFloatLE(a[0], off + 12);
+        buf.writeFloatLE(a[1], off + 16);
+        buf.writeFloatLE(a[2], off + 20);
+        buf.writeFloatLE(b[0], off + 24);
+        buf.writeFloatLE(b[1], off + 28);
+        buf.writeFloatLE(b[2], off + 32);
+        buf.writeFloatLE(c[0], off + 36);
+        buf.writeFloatLE(c[1], off + 40);
+        buf.writeFloatLE(c[2], off + 44);
+        buf.writeUInt16LE(0, off + 48);
+        off += 50;
+      }
+      return buf;
+    };
+
+    const medBuf = buildRibbedStl(14, 'medium_heatsink');
+    const heavyBuf = buildRibbedStl(48, 'heavy_dense_array');
+    return [
+      {
+        tier: 'light',
+        filename: 'builtin-light-bracket.stl',
+        buffer: lightBuf,
+        sha256: createHash('sha256').update(lightBuf).digest('hex'),
+      },
+      {
+        tier: 'medium',
+        filename: 'builtin-medium-heatsink.stl',
+        buffer: medBuf,
+        sha256: createHash('sha256').update(medBuf).digest('hex'),
+      },
+      {
+        tier: 'heavy',
+        filename: 'builtin-heavy-dense-array.stl',
+        buffer: heavyBuf,
+        sha256: createHash('sha256').update(heavyBuf).digest('hex'),
+      },
+    ];
+  }
+
   async runAutoBenchmark(opts: {
     workspaceDir: string;
     modelsDirectory?: string;
@@ -443,6 +555,7 @@ export class AutoPerformanceTunerService {
     minSlicesPerLevel?: number;
     onProgress?: (msg: string) => void;
   }): Promise<AutoPerfBenchmarkReport> {
+    const engineVersion = opts.slicerAdapterFactory ? 'OrcaSlicer 2.5.3' : (await verifyRuntimeEngine()).engineVersion;
     const hw = probeRuntimeHardware();
     const sweep = opts.sweepOverride ?? buildSafeSweepProfiles(hw);
     opts.onProgress?.(
@@ -450,18 +563,8 @@ export class AutoPerformanceTunerService {
     );
 
     const sampledUserStls = opts.modelsDirectory ? sampleStratifiedStlsFromDir(opts.modelsDirectory) : [];
-    const fallbackBuf = sampledUserStls.length === 0 ? buildBuiltinCalibrationBracketStl() : null;
     const benchmarkModels =
-      sampledUserStls.length > 0
-        ? sampledUserStls
-        : [
-            {
-              tier: 'medium' as const,
-              filename: 'builtin-calibration-bracket.stl',
-              buffer: fallbackBuf!,
-              sha256: createHash('sha256').update(fallbackBuf!).digest('hex'),
-            },
-          ];
+      sampledUserStls.length > 0 ? sampledUserStls : this.buildStratifiedFallbackStls();
     const primaryModel = benchmarkModels[Math.floor(benchmarkModels.length / 2)];
     const hasTaskset =
       process.platform === 'linux' && (fs.existsSync('/usr/bin/taskset') || fs.existsSync('/bin/taskset'));
@@ -570,7 +673,7 @@ export class AutoPerformanceTunerService {
                   resolvedConfiguration: t.resolved,
                   printContext: t.pCtx,
                   hardwareSpecs: t.hwSpecs,
-                  engineVersion: 'OrcaSlicer 2.3.0',
+                  engineVersion,
                   optimizerVersion: `bench_${cand.label}_${idx}`,
                   knowledgeSnapshotVersion: 'bench_snapshot',
                   randomSeed: idx + 1,
@@ -667,7 +770,7 @@ export class AutoPerformanceTunerService {
     const report: AutoPerfBenchmarkReport = {
       schemaVersion: '1.0.0',
       generatedAt: new Date().toISOString(),
-      engineVersion: 'OrcaSlicer 2.3.0',
+      engineVersion,
       benchmarkMode: 'full_end_to_end_pipeline',
       orcaThreadControlMechanism: hasTaskset ? 'linux_taskset_sched_getaffinity' : 'env_only_fallback',
       benchmarkModelUsed: {
