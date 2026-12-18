@@ -112,13 +112,58 @@ function extractGcodeThumbnailPng(gcodeText: string): Buffer | null {
   }
 }
 
+/** Builds minimal BambuStudio `Metadata/slice_info.config` so A1/P1/X1 displays preview, time, weight & filament info. */
+function buildBambuSliceInfoXml(gcodeText: string, hasThumbnail: boolean): string {
+  const tail = gcodeText.slice(-32768);
+  const weightMatch = /;\s*total filament used \[g\]\s*=\s*([0-9.]+)/i.exec(tail);
+  const weightG = weightMatch ? Number(weightMatch[1]).toFixed(2) : '0.00';
+  const timeMatch = /;\s*estimated printing time[^=]*=\s*([^\r\n]+)/i.exec(tail);
+  let predSec = 0;
+  if (timeMatch) {
+    const t = timeMatch[1];
+    const h = /(\d+)\s*h/i.exec(t);
+    const m = /(\d+)\s*m/i.exec(t);
+    const s = /(\d+)\s*s/i.exec(t);
+    predSec = (h ? Number(h[1]) * 3600 : 0) + (m ? Number(m[1]) * 60 : 0) + (s ? Number(s[1]) : 0);
+  }
+  const matMatch = /;\s*filament_type\s*=\s*([A-Za-z0-9_-]+)/i.exec(tail);
+  const filType = matMatch ? matMatch[1] : 'PLA';
+  const colMatch = /;\s*filament_colour\s*=\s*(#[0-9a-fA-F]{6})/i.exec(tail);
+  const filColor = colMatch ? colMatch[1] : '#1677FF';
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<config>',
+    '  <header>',
+    '    <header_item key="X-BBL-Client-Type" value="slicer"/>',
+    '    <header_item key="X-BBL-Client-Version" value="01.10.01.50"/>',
+    '  </header>',
+    '  <plate>',
+    '    <metadata key="index" value="1"/>',
+    `    <metadata key="prediction" value="${predSec}"/>`,
+    `    <metadata key="weight" value="${weightG}"/>`,
+    hasThumbnail ? '    <metadata key="thumbnail_file" value="Metadata/plate_1.png"/>' : '',
+    `    <filament id="1" type="${filType}" color="${filColor}" used_m="0" used_g="${weightG}"/>`,
+    '  </plate>',
+    '</config>',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 /**
- * Wraps a raw `.gcode` buffer into a Bambu Lab `.gcode.3mf` archive (`Metadata/plate_1.gcode` +
- * `Metadata/plate_1.gcode.md5` + optional `Metadata/plate_1.png`), enabling `project_file` prints
- * with full AMS / AMS Lite `ams_mapping`, auto bed-leveling, flow calibration, and screen thumbnails.
+ * Wraps a raw `.gcode` buffer into a Bambu Lab `.gcode.3mf` archive (`Metadata/plate_1.gcode`,
+ * `Metadata/plate_1.gcode.md5`, `Metadata/plate_1.png`, `Metadata/plate_1_small.png`, and
+ * `Metadata/slice_info.config`), enabling `project_file` prints with full AMS / AMS Lite
+ * `ams_mapping`, auto bed-leveling, flow calibration, and LCD screen thumbnails.
  */
 export function packageGcodeIntoBambu3mf(gcodeContent: Buffer): Buffer {
   const md5Hex = createHash('md5').update(gcodeContent).digest('hex');
+  const gcodeTextHead = gcodeContent.subarray(0, 260_000).toString('utf8');
+  const gcodeTextTail = gcodeContent.subarray(Math.max(0, gcodeContent.length - 40_000)).toString('utf8');
+  const png = extractGcodeThumbnailPng(gcodeTextHead);
+  const hasThumbnail = Boolean(png && png.length > 64);
+
   const entries: ZipEntryInput[] = [
     {
       name: '[Content_Types].xml',
@@ -128,6 +173,7 @@ export function packageGcodeIntoBambu3mf(gcodeContent: Buffer): Buffer {
           '<Default Extension="gcode" ContentType="text/x.gcode"/>' +
           '<Default Extension="md5" ContentType="text/plain"/>' +
           '<Default Extension="png" ContentType="image/png"/>' +
+          '<Default Extension="config" ContentType="text/xml"/>' +
           '</Types>',
         'utf8',
       ),
@@ -142,15 +188,26 @@ export function packageGcodeIntoBambu3mf(gcodeContent: Buffer): Buffer {
       data: Buffer.from(md5Hex, 'utf8'),
       compress: false,
     },
+    {
+      name: 'Metadata/slice_info.config',
+      data: Buffer.from(buildBambuSliceInfoXml(gcodeTextTail, hasThumbnail), 'utf8'),
+      compress: true,
+    },
   ];
 
-  const png = extractGcodeThumbnailPng(gcodeContent.subarray(0, 260_000).toString('utf8'));
   if (png && png.length > 64) {
-    entries.push({
-      name: 'Metadata/plate_1.png',
-      data: png,
-      compress: false,
-    });
+    entries.push(
+      {
+        name: 'Metadata/plate_1.png',
+        data: png,
+        compress: false,
+      },
+      {
+        name: 'Metadata/plate_1_small.png',
+        data: png,
+        compress: false,
+      },
+    );
   }
 
   return buildZipBuffer(entries);

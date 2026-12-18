@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { EventEmitter } from 'events';
 import mqtt, { type MqttClient } from 'mqtt';
 import type {
@@ -372,6 +373,7 @@ export class BambuLanDriver extends EventEmitter implements IPrinterDriver {
     // Auto-wrap raw .gcode into genuine Bambu .gcode.3mf (with MD5 + PNG thumbnail) so project_file + AMS mapping work!
     const remoteFilename = already3mf ? baseSafe : `${baseSafe.replace(/\.(gcode|gco)$/i, '')}.gcode.3mf`;
     const payloadBuffer = already3mf ? opts.content : packageGcodeIntoBambu3mf(opts.content);
+    const payloadMd5 = createHash('md5').update(payloadBuffer).digest('hex');
 
     await uploadFileToBambuFtps({
       host: this.ip,
@@ -401,7 +403,7 @@ export class BambuLanDriver extends EventEmitter implements IPrinterDriver {
           subtask_name: remoteFilename.replace(/\.gcode\.3mf$|\.3mf$/i, ''),
           file: '',
           url: `ftp:///${remoteFilename}`,
-          md5: '',
+          md5: payloadMd5,
           timelapse: Boolean(opts.timelapse),
           bed_type: 'auto',
           bed_leveling: opts.autoLevel !== false,

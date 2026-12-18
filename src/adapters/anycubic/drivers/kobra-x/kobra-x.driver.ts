@@ -362,7 +362,8 @@ export class AnycubicKobraXDriver extends EventEmitter implements IPrinterDriver
   ): Promise<void> {
     const maxIdx = Math.max(0, (this.state.filamentSlots?.length ?? 1) - 1);
     const slotIdx = Math.max(0, Math.min(maxIdx, opts?.slotIndex ?? 0));
-    const hasMultiBox = (this.state.filamentRack?.detectedBoxes ?? 0) > 0 || this.colorBoxId === -1;
+    const hasMultiBox =
+      (this.state.filamentRack?.detectedBoxes ?? 0) > 0 || (this.state.filamentSlots?.length ?? 0) > 1;
     const mappingIndices =
       Array.isArray(opts?.amsMapping) && opts.amsMapping.length > 0
         ? opts.amsMapping.map((idx) => Math.max(0, Math.min(maxIdx, idx)))

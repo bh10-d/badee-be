@@ -430,6 +430,10 @@ export class SlicerService implements OnModuleInit {
                 printerBrand: printer.brand,
                 printerModel: printer.model,
                 buildVolumeMm: specs.buildVolumeMm,
+                slotIndex:
+                  (clamped.projectFilaments?.[0] as { slotIndex?: number } | undefined)?.slotIndex ??
+                  (clamped as { slotIndex?: number }).slotIndex ??
+                  0,
                 totalSlots: driver?.getState()?.filamentRack?.totalSlots ?? 1,
                 files: workerFiles,
                 settings: clamped,

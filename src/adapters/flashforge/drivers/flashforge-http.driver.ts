@@ -666,7 +666,16 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
     });
   }
 
-  async startPrint(filename: string, autoLevel = true): Promise<void> {
+  async startPrint(
+    filename: string,
+    autoLevelOrOpts: boolean | { autoLevel?: boolean; flowCali?: boolean; timelapse?: boolean } = true,
+  ): Promise<void> {
+    const autoLevel =
+      typeof autoLevelOrOpts === 'boolean' ? autoLevelOrOpts : autoLevelOrOpts?.autoLevel !== false;
+    const flowCalibration =
+      typeof autoLevelOrOpts === 'object' && autoLevelOrOpts ? Boolean(autoLevelOrOpts.flowCali) : false;
+    const timeLapseVideo =
+      typeof autoLevelOrOpts === 'object' && autoLevelOrOpts ? Boolean(autoLevelOrOpts.timelapse) : false;
     await this.executeWithSnHeal(`print "${filename}"`, async () => {
       const json = await this.postJson(
         '/printGcode',
@@ -675,8 +684,8 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
           checkCode: this.checkCode,
           fileName: filename,
           levelingBeforePrint: autoLevel,
-          flowCalibration: false,
-          timeLapseVideo: false,
+          flowCalibration,
+          timeLapseVideo,
         },
         10_000,
       );
@@ -697,6 +706,7 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
     slotIndex?: number;
     amsMapping?: number[];
     flowCali?: boolean;
+    timelapse?: boolean;
   }): Promise<{ uploaded: boolean; started: boolean; filename: string }> {
     const safeName = opts.filename.replace(/[^a-zA-Z0-9._\-() ]/g, '_');
     const startNow = opts.startNow !== false;
@@ -704,7 +714,7 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
     const amsMapping =
       opts.amsMapping && opts.amsMapping.length > 0
         ? opts.amsMapping
-        : typeof opts.slotIndex === 'number' && opts.slotIndex > 0
+        : typeof opts.slotIndex === 'number' && opts.slotIndex >= 0
           ? [opts.slotIndex]
           : undefined;
 
@@ -717,7 +727,7 @@ export class FlashForgeHttpDriver extends EventEmitter implements IPrinterDriver
         printNow: startNow,
         levelingBeforePrint: autoLevel,
         flowCalibration: Boolean(opts.flowCali),
-        timeLapseVideo: false,
+        timeLapseVideo: Boolean(opts.timelapse),
         amsMapping,
         slotDetails: this.state.filamentSlots,
       });

@@ -580,7 +580,8 @@ export function buildFlashForgeUploadHeaders(opts: {
   // Per Creator 5 spec, materialMappings header is Base64-encoded JSON and must only be sent when printNow is true
   if (opts.printNow && opts.amsMapping && opts.amsMapping.length > 0) {
     const mappings = opts.amsMapping.map((slot, toolId) => {
-      const slotId = slot >= 1 ? slot : slot + 1;
+      // Standardize 0-based slotIndex (0->T1, 1->T2, 2->T3, 3->T4) matching all other drivers
+      const slotId = Math.max(1, Math.round(slot) + 1);
       const slotMeta = opts.slotDetails?.[slotId - 1];
       const mat = slotMeta?.material && slotMeta.material !== 'Empty' ? slotMeta.material : 'PLA';
       const color = slotMeta?.colorHex || '#FFFFFF';

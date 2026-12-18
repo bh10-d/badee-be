@@ -65,7 +65,8 @@ export function getPrinterCapabilityProfile(
     };
   }
   if (b === 'elegoo') {
-    const modelTag = m === 'cc2' ? 'ELEGOO-CC2' : 'ELEGOO-CC1';
+    const isCc2 = m === 'cc2';
+    const modelTag = isCc2 ? 'ELEGOO-CC2' : 'ELEGOO-CC1';
     return {
       brand: 'elegoo',
       model: m || 'cc1',
@@ -73,7 +74,7 @@ export function getPrinterCapabilityProfile(
       kinematics: 'corexy',
       maxAccelMmS2: 20000,
       maxVolumetricMm3S: 28,
-      hasChamberControl: true,
+      hasChamberControl: isCc2,
       hasAuxFan: true,
       hasAirFiltration: true,
       hasBedExcludeArea: true,
@@ -163,6 +164,8 @@ export function getBrandSchemaFilter(cap: PrinterCapabilityProfile): BrandSchema
   if (!cap.hasFilamentCutter) {
     printer.add('long_retractions_when_cut');
     printer.add('retraction_distances_when_cut');
+    filament.add('filament_long_retractions_when_cut');
+    filament.add('filament_retraction_distances_when_cut');
     filament.add('long_retractions_when_ec');
     filament.add('retraction_distances_when_ec');
   }

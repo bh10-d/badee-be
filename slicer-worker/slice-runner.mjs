@@ -6,6 +6,7 @@ import * as os from 'os';
 import * as path from 'path';
 import {
   applyLayerGcodeInjections,
+  injectGcodeThumbnailBlock,
   parseGcodeStats,
   postProcessAnycubicGcode,
   stampTargetPrinterMetadata,
@@ -675,6 +676,7 @@ export async function runSliceJob(payload, runtimeOverrides = {}) {
     if (isAnycubic) {
       gcodeText = postProcessAnycubicGcode(gcodeText, payload, stats);
     }
+    gcodeText = injectGcodeThumbnailBlock(gcodeText, payload);
     gcodeText = stampTargetPrinterMetadata(gcodeText, payload);
     const baseName =
       payload.files.length === 1

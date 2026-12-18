@@ -180,6 +180,7 @@ export const slicerSettingsSchema = z.object({
         .optional(),
     })
     .optional(),
+  thumbnailPngBase64: z.string().max(450_000).optional(),
 });
 
 export type SlicerSettingsDto = z.infer<typeof slicerSettingsSchema>;

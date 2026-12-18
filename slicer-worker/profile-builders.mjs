@@ -788,7 +788,7 @@ export function buildOrcaProfiles(payload) {
 
   // Genuine Bambu Lab AMS / AMS Lite filament change macro for multi-color prints
   if (isBambu && filamentCount > 1 && !machine.change_filament_gcode) {
-    const cutX = isBambuASeries ? 267 : 20;
+    const cutX = isBambuASeries ? Math.min(267, Math.round((vol.x || 256) + 11)) : 20;
     const wipeX1 = isBambuASeries ? -38.2 : 70;
     const wipeX2 = isBambuASeries ? -48.2 : 100;
     machine.change_filament_gcode = [
@@ -844,12 +844,20 @@ export function buildOrcaProfiles(payload) {
     ].join('\n');
   }
 
-  // Ensure brand-verified Start/End G-code is always present; strip CC2 M6211 macro on 1-spool CC1
-  if (
-    !machine.machine_start_gcode ||
-    !machine.machine_end_gcode ||
-    (isBambu && /CC_START_GCODE|G9111/i.test(String(machine.machine_start_gcode)))
-  ) {
+  // Ensure brand-verified Start/End G-code is always present & block cross-brand G-code leaks across all 4 brands
+  const startGcodeStr = String(machine.machine_start_gcode || '');
+  const endGcodeStr = String(machine.machine_end_gcode || '');
+  const hasForeignStartGcode =
+    (isBambu && /CC_START_GCODE|G9111|M6211/i.test(startGcodeStr)) ||
+    (isAnycubic && /CC_START_GCODE|M620\b|M6211/i.test(startGcodeStr)) ||
+    (isFlashForge && /CC_START_GCODE|G9111|M620\b|M6211/i.test(startGcodeStr)) ||
+    (!isBambu && !isAnycubic && !isFlashForge && /G9111|M620\b/i.test(startGcodeStr));
+  const hasForeignEndGcode =
+    (isBambu && /CC_END_GCODE/i.test(endGcodeStr)) ||
+    (isAnycubic && /CC_END_GCODE|M620\b/i.test(endGcodeStr)) ||
+    (isFlashForge && /CC_END_GCODE|M620\b/i.test(endGcodeStr));
+
+  if (!machine.machine_start_gcode || !machine.machine_end_gcode || hasForeignStartGcode || hasForeignEndGcode) {
     const nozzleTemp = Math.round(Number(s.nozzleTemp) || (isAnycubic ? 205 : 210));
     const bedTemp = Math.round(Number(s.bedTemp ?? 60));
     const fallbackGcode = getMachineStartEndGcode(
@@ -864,13 +872,10 @@ export function buildOrcaProfiles(payload) {
         totalSlots: payload.totalSlots ?? filamentCount,
       },
     );
-    if (
-      !machine.machine_start_gcode ||
-      (isBambu && /CC_START_GCODE|G9111/i.test(String(machine.machine_start_gcode)))
-    ) {
+    if (!machine.machine_start_gcode || hasForeignStartGcode) {
       machine.machine_start_gcode = fallbackGcode.start.replace(/\\n/g, '\n');
     }
-    if (!machine.machine_end_gcode || (isBambu && /CC_END_GCODE/i.test(String(machine.machine_end_gcode)))) {
+    if (!machine.machine_end_gcode || hasForeignEndGcode) {
       machine.machine_end_gcode = fallbackGcode.end.replace(/\\n/g, '\n');
     }
   }
@@ -921,16 +926,33 @@ export function buildOrcaProfiles(payload) {
       Number(s.firstLayerHeightMm) || Number(s.layerHeightMm) || 0.2,
     );
   }
-  // Phase 1.1: Scale default line widths proportionally from active nozzle diameter (never hardcode 0.4mm widths)
-  if (!processMap.line_width) processMap.line_width = scaledWidth(1.05);
-  if (!processMap.initial_layer_line_width) processMap.initial_layer_line_width = scaledWidth(1.25);
-  if (!processMap.outer_wall_line_width) processMap.outer_wall_line_width = scaledWidth(1.05);
-  if (!processMap.inner_wall_line_width) processMap.inner_wall_line_width = scaledWidth(1.125);
-  if (!processMap.top_surface_line_width) processMap.top_surface_line_width = scaledWidth(1.05);
-  if (!processMap.sparse_infill_line_width) processMap.sparse_infill_line_width = scaledWidth(1.125);
-  if (!processMap.internal_solid_infill_line_width)
-    processMap.internal_solid_infill_line_width = scaledWidth(1.05);
-  if (!processMap.support_line_width) processMap.support_line_width = scaledWidth(1.05);
+  // Scale line widths proportionally from active nozzle diameter (also guard against 0.4mm hardcoded widths on 0.2/0.6/0.8mm nozzles)
+  const ensureNozzleWidth = (key, factor) => {
+    const cur = Number(processMap[key]);
+    const outOfRange =
+      !Number.isFinite(cur) ||
+      cur <= 0 ||
+      cur < activeNozzleDia * 0.7 ||
+      cur > activeNozzleDia * 1.8;
+    if (outOfRange) processMap[key] = scaledWidth(factor);
+  };
+  ensureNozzleWidth('line_width', 1.05);
+  ensureNozzleWidth('initial_layer_line_width', 1.25);
+  ensureNozzleWidth('outer_wall_line_width', 1.05);
+  ensureNozzleWidth('inner_wall_line_width', 1.125);
+  ensureNozzleWidth('top_surface_line_width', 1.05);
+  ensureNozzleWidth('sparse_infill_line_width', 1.125);
+  ensureNozzleWidth('internal_solid_infill_line_width', 1.05);
+  ensureNozzleWidth('support_line_width', 1.05);
+  // Clamp layer_height safely inside [0.2*d, 0.8*d]
+  const curLh = Number(processMap.layer_height);
+  if (Number.isFinite(curLh) && curLh > activeNozzleDia * 0.8) {
+    processMap.layer_height = String(Math.round(activeNozzleDia * 0.75 * 100) / 100);
+  }
+  const curInitLh = Number(processMap.initial_layer_print_height);
+  if (Number.isFinite(curInitLh) && curInitLh > activeNozzleDia * 0.8) {
+    processMap.initial_layer_print_height = String(Math.round(activeNozzleDia * 0.75 * 100) / 100);
+  }
   if (!processMap.wall_loops) processMap.wall_loops = String(Math.max(1, Number(s.wallLoops) || 2));
   if (!processMap.sparse_infill_density) {
     processMap.sparse_infill_density = `${Math.max(0, Math.min(100, Number(s.infillPercent ?? 15)))}%`;
@@ -939,7 +961,9 @@ export function buildOrcaProfiles(payload) {
   if (!processMap.top_shell_layers) processMap.top_shell_layers = String(Number(s.topShellLayers) || 4);
   if (!processMap.bottom_shell_layers)
     processMap.bottom_shell_layers = String(Number(s.bottomShellLayers) || 3);
-  if (s.supportEnabled && !processMap.enable_support) {
+  if (s.supportEnabled === false) {
+    processMap.enable_support = '0';
+  } else if (s.supportEnabled && !processMap.enable_support) {
     processMap.enable_support = '1';
     processMap.support_type = s.supportType === 'normal' ? 'normal(auto)' : 'tree(auto)';
   }
@@ -1000,16 +1024,30 @@ export function buildOrcaProfiles(payload) {
     pickFirstNum(baseFilament.textured_plate_temp_initial_layer) ??
     pickFirstNum(baseFilament.hot_plate_temp_initial_layer) ??
     targetBedTemp;
-  for (const k of ['hot_plate_temp', 'textured_plate_temp', 'cool_plate_temp', 'eng_plate_temp']) {
-    baseFilament[k] = [String(targetBedTemp)];
+  // Preserve distinct per-plate temperatures when already set in the preset; only fill missing keys
+  for (const k of [
+    'hot_plate_temp',
+    'textured_plate_temp',
+    'cool_plate_temp',
+    'eng_plate_temp',
+    'supertack_plate_temp',
+  ]) {
+    if (pickFirstNum(baseFilament[k]) === null) {
+      baseFilament[k] = [String(k === 'supertack_plate_temp' ? Math.min(45, targetBedTemp) : targetBedTemp)];
+    }
   }
   for (const k of [
     'hot_plate_temp_initial_layer',
     'textured_plate_temp_initial_layer',
     'cool_plate_temp_initial_layer',
     'eng_plate_temp_initial_layer',
+    'supertack_plate_temp_initial_layer',
   ]) {
-    baseFilament[k] = [String(targetFirstBedTemp)];
+    if (pickFirstNum(baseFilament[k]) === null) {
+      const baseKey = k.replace(/_initial_layer$/, '');
+      const fallbackVal = pickFirstNum(baseFilament[baseKey]) ?? targetFirstBedTemp;
+      baseFilament[k] = [String(fallbackVal)];
+    }
   }
 
   const epFil = ep.filament || {};
@@ -1088,7 +1126,13 @@ export function buildOrcaProfiles(payload) {
       const fbt = Number.isFinite(Number(pf.firstBedTemp))
         ? Math.round(Number(pf.firstBedTemp))
         : bt + baseFirstBedDelta;
-      for (const k of ['hot_plate_temp', 'textured_plate_temp', 'cool_plate_temp', 'eng_plate_temp']) {
+      for (const k of [
+        'hot_plate_temp',
+        'textured_plate_temp',
+        'cool_plate_temp',
+        'eng_plate_temp',
+        'supertack_plate_temp',
+      ]) {
         f[k] = [String(bt)];
       }
       for (const k of [
@@ -1096,6 +1140,7 @@ export function buildOrcaProfiles(payload) {
         'textured_plate_temp_initial_layer',
         'cool_plate_temp_initial_layer',
         'eng_plate_temp_initial_layer',
+        'supertack_plate_temp_initial_layer',
       ]) {
         f[k] = [String(fbt)];
       }
@@ -1269,6 +1314,33 @@ export function buildOrcaProfiles(payload) {
         'G1 Z{min(max_layer_z+10, printable_height)} F3000 ; final clearance lift',
       ].join('\n');
       machine.machine_end_gcode = `${tipLift}\n${machine.machine_end_gcode}`;
+    }
+  }
+
+  // Strip unsupported hardware flags on Bambu A-series/P1P, FlashForge C5 non-Pro, and Elegoo CC1
+  if (isBambu && (isBambuASeries || modelLower === 'p1p')) {
+    delete machine.auxiliary_fan;
+    delete machine.support_air_filtration;
+    delete machine.support_chamber_temp_control;
+    delete machine.scan_first_layer;
+    for (const fItem of filaments) {
+      delete fItem.activate_chamber_temp_control;
+      delete fItem.chamber_temperature;
+      delete fItem.additional_cooling_fan_speed;
+    }
+  } else if (isFlashForge && modelLower === 'creator-5') {
+    delete machine.support_air_filtration;
+    delete machine.support_chamber_temp_control;
+    for (const fItem of filaments) {
+      delete fItem.activate_chamber_temp_control;
+      delete fItem.chamber_temperature;
+    }
+  } else if (!isBambu && !isAnycubic && !isFlashForge && isCc1Single) {
+    // Elegoo CC1 has passive enclosure (maxChamberTemp = 0)
+    delete machine.support_chamber_temp_control;
+    for (const fItem of filaments) {
+      delete fItem.activate_chamber_temp_control;
+      delete fItem.chamber_temperature;
     }
   }
 

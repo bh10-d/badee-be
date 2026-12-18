@@ -30,6 +30,16 @@ export interface BrandPresetPack<B extends PrinterBrandId = PrinterBrandId> {
   readonly machinePresets: BuiltInMachinePreset<B>[];
   readonly filamentPresets: BuiltInFilamentPreset<B>[];
   readonly processPresets: BuiltInProcessPreset<B>[];
+  readonly supportedQuickMaterials?: BuiltInMaterialCode[];
+  readonly defaultFilamentByMaterial?: Partial<Record<BuiltInMaterialCode, string>>;
+  resolveDefaultMachine?(
+    modelSlug: string,
+    machines: BuiltInMachinePreset<B>[],
+  ): BuiltInMachinePreset<B> | undefined;
+  resolveDefaultProcess?(
+    modelSlug: string,
+    processes: BuiltInProcessPreset<B>[],
+  ): BuiltInProcessPreset<B> | undefined;
 }
 
 /**

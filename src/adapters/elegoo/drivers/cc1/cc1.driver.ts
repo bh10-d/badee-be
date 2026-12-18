@@ -258,12 +258,20 @@ export class ElegooCc1Driver extends EventEmitter implements IPrinterDriver {
     this.sendSdcp(403, { TargetFanSpeed: { [key]: pct } });
   }
 
-  async startPrint(filename: string, autoLevel = true): Promise<void> {
+  async startPrint(
+    filename: string,
+    autoLevelOrOpts: boolean | { autoLevel?: boolean; timelapse?: boolean } = true,
+  ): Promise<void> {
+    const autoLevel =
+      typeof autoLevelOrOpts === 'boolean' ? autoLevelOrOpts : autoLevelOrOpts?.autoLevel !== false;
+    const timelapse =
+      typeof autoLevelOrOpts === 'object' && autoLevelOrOpts ? Boolean(autoLevelOrOpts.timelapse) : false;
     this.sendSdcp(128, {
       Filename: filename,
       StartLayer: 0,
       Calibration_switch: autoLevel ? 1 : 0,
       PrintPlatformType: 0,
+      Tlp_Switch: timelapse ? 1 : 0,
     });
   }
 
@@ -272,34 +280,57 @@ export class ElegooCc1Driver extends EventEmitter implements IPrinterDriver {
     content: Buffer;
     startNow?: boolean;
     autoLevel?: boolean;
+    timelapse?: boolean;
   }): Promise<{ uploaded: boolean; started: boolean; filename: string }> {
     const safeName = opts.filename.replace(/[^a-zA-Z0-9._\-() ]/g, '_');
     const md5 = createHash('md5').update(opts.content).digest('hex');
-    const form = new FormData();
-    form.append('S-File-MD5', md5);
-    form.append('Check', '1');
-    form.append('Offset', '0');
-    form.append('Uuid', randomUUID());
-    form.append('TotalSize', String(opts.content.byteLength));
-    form.append(
-      'File',
-      new Blob([new Uint8Array(opts.content)], { type: 'application/octet-stream' }),
-      safeName,
-    );
+    const uuid = randomUUID();
+    const totalSize = opts.content.byteLength;
+    // Standard ElegooLink / SDCP 1MB chunked upload (matches ElegooLink.cpp MAX_UPLOAD_PACKAGE_LENGTH = 1048576)
+    const CHUNK_SIZE = 1024 * 1024;
+    for (let offset = 0; offset < totalSize; offset += CHUNK_SIZE) {
+      const end = Math.min(totalSize, offset + CHUNK_SIZE);
+      const chunk = opts.content.subarray(offset, end);
+      const form = new FormData();
+      form.append('S-File-MD5', md5);
+      form.append('Check', '1');
+      form.append('Offset', String(offset));
+      form.append('Uuid', uuid);
+      form.append('TotalSize', String(totalSize));
+      form.append(
+        'File',
+        new Blob([new Uint8Array(chunk)], { type: 'application/octet-stream' }),
+        safeName,
+      );
 
-    const res = await fetch(`http://${this.ip}:3030/uploadFile/upload`, {
-      method: 'POST',
-      body: form,
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      throw new Error(`Elegoo CC1 upload failed (${res.status}): ${text.slice(0, 120)}`);
+      const res = await fetch(`http://${this.ip}:3030/uploadFile/upload`, {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        throw new Error(`Elegoo CC1 upload failed (${res.status}): ${text.slice(0, 120)}`);
+      }
+      const bodyText = await res.text().catch(() => '');
+      if (bodyText.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(bodyText) as { code?: string; message?: string };
+          if (parsed.code && parsed.code !== '000000') {
+            throw new Error(`Elegoo CC1 upload rejected (${parsed.code}): ${parsed.message ?? bodyText.slice(0, 120)}`);
+          }
+        } catch (err) {
+          if (err instanceof Error && err.message.startsWith('Elegoo CC1 upload rejected')) throw err;
+        }
+      }
     }
 
     let started = false;
     if (opts.startNow !== false) {
-      await this.startPrint(safeName, opts.autoLevel !== false);
+      await this.startPrint(safeName, {
+        autoLevel: opts.autoLevel !== false,
+        timelapse: Boolean(opts.timelapse),
+      });
       started = true;
     }
 

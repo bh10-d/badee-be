@@ -7,7 +7,7 @@ RUN apt-get update && \
 
 RUN useradd -m -u 10001 slicer
 WORKDIR /app
-COPY server.mjs /app/server.mjs
+COPY *.mjs /app/
 RUN mkdir -p /tmp/slicer-jobs && chown -R slicer:slicer /app /tmp/slicer-jobs
 
 USER slicer

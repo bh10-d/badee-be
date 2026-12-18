@@ -700,7 +700,10 @@ export class PrintersService {
         .trim()
         .min(1)
         .max(200)
-        .refine((f) => /\.(gcode|gco)$/i.test(f), 'Only .gcode or .gco files can be printed directly'),
+        .refine(
+          (f) => /\.(gcode|gco|3mf)$/i.test(f),
+          'Only .gcode, .gco, or .3mf files can be printed directly',
+        ),
       gcodeText: z
         .string()
         .min(1)
