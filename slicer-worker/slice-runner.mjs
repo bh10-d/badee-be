@@ -652,8 +652,25 @@ export async function runSliceJob(payload, runtimeOverrides = {}) {
         : err.killed
           ? 'OrcaSlicer timeout/killed'
           : '';
-      const detail =
-        resultErr || err.stderr?.trim().slice(0, 300) || outErr.slice(0, 300) || signalDiag || err.message;
+      const stderrStr = String(err.stderr || '').trim();
+      const stderrLines = stderrStr.split(/\r?\n/);
+      const paramIdx = stderrLines.findIndex((l) => /param values in 3mf\/config error/i.test(l));
+      const stderrParamLines =
+        paramIdx >= 0
+          ? stderrLines
+              .slice(paramIdx, paramIdx + 10)
+              .map((l) => l.trim())
+              .filter(Boolean)
+              .join(' | ')
+          : stderrLines
+              .filter((l) => /param values|invalid|out of range|error|failed|incompatible/i.test(l))
+              .slice(0, 6)
+              .join(' | ');
+      const detail = resultErr
+        ? stderrParamLines
+          ? `${resultErr} (${stderrParamLines.slice(0, 420)})`
+          : resultErr
+        : stderrStr.slice(0, 360) || outErr.slice(0, 300) || signalDiag || err.message;
       throw new Error(`Slicer failed: ${detail}`);
     }
 

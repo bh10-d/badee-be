@@ -26,7 +26,7 @@ function releaseSlot() {
   }
 }
 
-function readJsonBody(req, maxBytes = 150 * 1024 * 1024) {
+function readJsonBody(req, maxBytes = 350 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
@@ -34,7 +34,7 @@ function readJsonBody(req, maxBytes = 150 * 1024 * 1024) {
       total += c.length;
       if (total > maxBytes) {
         req.destroy();
-        reject(new Error('Payload exceeds 150MB worker limit'));
+        reject(new Error('Payload exceeds 350MB worker limit'));
         return;
       }
       chunks.push(c);

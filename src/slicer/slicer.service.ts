@@ -438,7 +438,7 @@ export class SlicerService implements OnModuleInit {
                 files: workerFiles,
                 settings: clamped,
               }),
-              signal: AbortSignal.timeout(90_000),
+              signal: AbortSignal.timeout(300_000),
             });
             const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
             if (!res.ok) {

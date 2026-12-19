@@ -652,6 +652,7 @@ function normalizeOrcaMap(rawMap, extra = {}) {
     if (
       k === 'from' ||
       k === 'inherits' ||
+      k === 'post_process' ||
       k === 'compatible_printers' ||
       k === 'compatible_printers_condition' ||
       k === 'compatible_prints' ||
@@ -659,6 +660,10 @@ function normalizeOrcaMap(rawMap, extra = {}) {
       k === 'authoritative_context_id' ||
       k === 'authoritative_registry_digest'
     ) {
+      continue;
+    }
+    // Skip empty strings for non-gcode/non-notes keys so OrcaSlicer CLI validate(true) never rejects "" for numeric/enum fields
+    if (v === '' && !k.includes('gcode') && k !== 'notes' && k !== 'printer_notes') {
       continue;
     }
     if (Array.isArray(v)) {
@@ -909,7 +914,19 @@ export function buildOrcaProfiles(payload) {
       compatible_printers: [machineName],
     },
   );
+  if (processMap.fuzzy_skin === 'outside') processMap.fuzzy_skin = 'external';
   if (!machine.nozzle_diameter) machine.nozzle_diameter = ['0.4'];
+  // OrcaSlicer CLI validate(true) strictly requires retraction_distances_when_cut in [10, 18]
+  // (Anycubic Kobra X / non-cutter OEM presets sometimes ship "0", causing CLI_INVALID_VALUES_IN_3MF)
+  if (machine.retraction_distances_when_cut !== undefined) {
+    const arr = Array.isArray(machine.retraction_distances_when_cut)
+      ? machine.retraction_distances_when_cut
+      : [machine.retraction_distances_when_cut];
+    machine.retraction_distances_when_cut = arr.map((v) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 10 && n <= 18 ? String(n) : '18';
+    });
+  }
   const activeNozzleDia = Math.max(
     0.15,
     Math.min(

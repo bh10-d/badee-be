@@ -71,7 +71,7 @@ export class SlicerController {
   @Post('jobs/upload')
   @UseInterceptors(
     FilesInterceptor('files', 32, {
-      limits: { fileSize: 50 * 1024 * 1024, files: 32 },
+      limits: { fileSize: 300 * 1024 * 1024, files: 32 },
       storage: diskStorage({
         destination: (_req, _file, cb) => {
           const dir = path.resolve(getEnv().SLICER_SPOOL_DIR, 'in');

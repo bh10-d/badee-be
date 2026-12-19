@@ -16,10 +16,10 @@ async function bootstrap(): Promise<void> {
   app.use('/api/printers/:id/validate-gcode', json({ limit: '160mb' }));
   app.use('/api/printers/:id/upload-print', json({ limit: '160mb' }));
   app.use('/api/queue', json({ limit: '160mb' }));
-  app.use('/api/orders/analyze-stl', json({ limit: '160mb' }));
-  app.use('/api/public/analyze-stl', json({ limit: '160mb' }));
+  app.use('/api/orders/analyze-stl', json({ limit: '350mb' }));
+  app.use('/api/public/analyze-stl', json({ limit: '350mb' }));
   app.use('/api/public/quotes', json({ limit: '160mb' }));
-  app.use('/api/slicer/jobs', json({ limit: '160mb' }));
+  app.use('/api/slicer/jobs', json({ limit: '350mb' }));
   app.use('/api/print-config/analyze-gcode', json({ limit: '160mb' }));
   app.use('/api/farmloop', json({ limit: '160mb' }));
   app.use(json({ limit: '512kb' }));
